@@ -48,8 +48,6 @@ internal static class AdbcPath
             var dbParams = new Dictionary<string, string> {
                 { "uri", cfg.AdbcUri },
             };
-            if (!string.IsNullOrEmpty(cfg.AdbcCompute))
-                dbParams["adbc.deltaforge.compute_url"] = cfg.AdbcCompute;
             if (!string.IsNullOrEmpty(cfg.AdbcToken))
                 dbParams["adbc.deltaforge.session_token"] = cfg.AdbcToken;
             else

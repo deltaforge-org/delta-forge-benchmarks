@@ -183,7 +183,7 @@ internal static class Program
  ADBC (adbc-arrow mode):
   --adbc-so PATH          driver .so to dlopen
   --adbc-uri URL          control plane URL, required for ADBC
-  --adbc-compute URL      optional compute override
+  --adbc-compute URL      accepted and ignored: the driver talks to the control plane only
   --adbc-user USER
   --adbc-pwd  PASS
   --adbc-token TOK        session token

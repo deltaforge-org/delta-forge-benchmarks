@@ -147,17 +147,6 @@ PhaseTimings run_adbc_iter(const Config& cfg, const std::string& sql) {
         dlclose(lib);
         return out;
     }
-    if (!cfg.adbc_compute.empty()) {
-        rc = driver.DatabaseSetOption(&db, "adbc.deltaforge.compute_url",
-                                      cfg.adbc_compute.c_str(), &err);
-        if (rc != ADBC_STATUS_OK) {
-            out.error = "DatabaseSetOption(compute_url) failed: " +
-                        adbc_error_to_string(rc, &err);
-            driver.DatabaseRelease(&db, &err);
-            dlclose(lib);
-            return out;
-        }
-    }
     if (!cfg.adbc_token.empty()) {
         (void) driver.DatabaseSetOption(&db, "adbc.deltaforge.session_token",
                                         cfg.adbc_token.c_str(), &err);

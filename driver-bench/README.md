@@ -166,7 +166,6 @@ Sample `~/.odbc.ini` for client-mode:
 [deltaforge]
 Driver        = DeltaForge
 Server        = http://your-control-plane:3000
-ComputeServer = http://your-compute-node:3031
 Uid           = you@example.com
 Pwd           = <your password>
 TLS           = disabled

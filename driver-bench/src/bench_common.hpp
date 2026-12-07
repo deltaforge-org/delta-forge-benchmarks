@@ -78,7 +78,7 @@ struct Config {
     // would) so there is no link-time ADBC dependency.
     std::string adbc_so       = "/home/chess/delta-forge/build/adbc-linux-x64/libdeltaforge_adbc.so.1";
     std::string adbc_uri;     // control plane, e.g. http://host:3000
-    std::string adbc_compute; // optional compute override
+    std::string adbc_compute; // accepted and ignored: the driver talks to the control plane only
     std::string adbc_user;
     std::string adbc_pwd;
     std::string adbc_token;   // session token; takes precedence over user+pwd

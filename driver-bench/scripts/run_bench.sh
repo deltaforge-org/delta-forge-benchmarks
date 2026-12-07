@@ -82,7 +82,6 @@ log "C++ harness: $ROWS rows, $WARMUPS warmup + $ITERS iters, all modes"
     --sql "SELECT * FROM ${DRIVER_BENCH_TABLE:-t_wide}" \
     --odbc-dsn "$DF_STACK_DSN" \
     --adbc-uri "$DF_STACK_CTRL_URL" \
-    --adbc-compute "$DF_STACK_COMPUTE_URL" \
     --adbc-user "$DF_STACK_ADMIN_EMAIL" \
     --adbc-pwd  "$DF_STACK_ADMIN_PWD" \
     --adbc-so   "$DF_STACK_ADBC_SO" \
@@ -99,7 +98,6 @@ if [ -d "$REPO_ROOT/dotnet" ] && command -v dotnet >/dev/null 2>&1; then
         --sql "SELECT * FROM ${DRIVER_BENCH_TABLE:-t_wide}" \
         --odbc-dsn "$DF_STACK_DSN" \
         --adbc-uri "$DF_STACK_CTRL_URL" \
-        --adbc-compute "$DF_STACK_COMPUTE_URL" \
         --adbc-user "$DF_STACK_ADMIN_EMAIL" \
         --adbc-pwd  "$DF_STACK_ADMIN_PWD" \
         --adbc-so   "$DF_STACK_ADBC_SO" \
@@ -128,7 +126,6 @@ cat > "$SUBDIR/manifest.json" <<EOF
   "warmups": $WARMUPS,
   "table": "${DRIVER_BENCH_TABLE:-t_wide}",
   "control_url": "$DF_STACK_CTRL_URL",
-  "compute_url": "$DF_STACK_COMPUTE_URL",
   "odbc_driver_so": "${ODBC_DRIVER_SO_VAL:-unknown}",
   "adbc_driver_so": "$DF_STACK_ADBC_SO",
   "utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"

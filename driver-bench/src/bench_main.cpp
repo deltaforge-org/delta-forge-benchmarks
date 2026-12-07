@@ -328,7 +328,7 @@ void print_usage(const char* prog) {
         " ADBC:\n"
         "  --adbc-so PATH             driver .so to dlopen (default: build/adbc-linux-x64/libdeltaforge_adbc.so.1)\n"
         "  --adbc-uri URL             control plane URL, e.g. http://host:3000\n"
-        "  --adbc-compute URL         optional compute override\n"
+        "  --adbc-compute URL         accepted and ignored: the driver talks to the control plane only\n"
         "  --adbc-user USER\n"
         "  --adbc-pwd  PASS\n"
         "  --adbc-token TOK           session token (overrides user+pwd)\n"

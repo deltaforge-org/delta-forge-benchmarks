@@ -42,9 +42,8 @@ DF_HOME="${DF_HOME:-/tmp/df-bench-stack}"
 mkdir -p "$DF_HOME"/logs "$DF_HOME"/data
 
 CTRL_URL="${DF_CTRL_URL:-${DF_CONTROL_URL:-http://127.0.0.1:3000}}"
-# Compute API sits on the platform's compute port (3031 by default). Derive it
-# from the control URL host, overridable via DF_COMPUTE_URL.
-COMPUTE_URL="${DF_COMPUTE_URL:-$(printf '%s' "$CTRL_URL" | sed -E 's#:[0-9]+$#:3031#')}"
+# The drivers talk to the control plane only: it chooses the compute node for
+# each statement and relays the result, so there is no compute address here.
 
 ADMIN_EMAIL="${DF_USERNAME:-${DELTA_FORGE_ADMIN_EMAIL:-admin@deltaforge.local}}"
 ADMIN_PWD="${DF_PASSWORD:-${DELTA_FORGE_ADMIN_PASSWORD:-Benchmark_Admin1}}"
@@ -161,7 +160,6 @@ cat > "$ODBCDSN" <<EOF
 Description    = DeltaForge bench DSN
 Driver         = ${DRIVER_NAME}
 Server         = ${CTRL_URL}
-ComputeServer  = ${COMPUTE_URL}
 Uid            = ${ADMIN_EMAIL}
 Pwd            = ${ADMIN_PWD}
 TLS            = disabled
@@ -176,7 +174,6 @@ cat > "$DF_HOME/stack.env" <<EOF
 DF_STACK_HOME=$DF_HOME
 DF_STACK_PLATFORM_PID=$PLATFORM_PID
 DF_STACK_CTRL_URL=$CTRL_URL
-DF_STACK_COMPUTE_URL=$COMPUTE_URL
 DF_STACK_ADMIN_EMAIL=$ADMIN_EMAIL
 DF_STACK_ADMIN_PWD=$ADMIN_PWD
 DF_STACK_DSN=$DSN_NAME

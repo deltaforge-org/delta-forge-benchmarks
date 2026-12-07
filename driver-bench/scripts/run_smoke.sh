@@ -55,7 +55,6 @@ log "starting C++ bench: 100k rows, 1 warmup + 1 iter, all modes (~30s)"
     --sql "SELECT * FROM ${DRIVER_BENCH_TABLE:-t_wide}" \
     --odbc-dsn "$DF_STACK_DSN" \
     --adbc-uri "$DF_STACK_CTRL_URL" \
-    --adbc-compute "$DF_STACK_COMPUTE_URL" \
     --adbc-user "$DF_STACK_ADMIN_EMAIL" \
     --adbc-pwd  "$DF_STACK_ADMIN_PWD" \
     --adbc-so   "$DF_STACK_ADBC_SO" \
