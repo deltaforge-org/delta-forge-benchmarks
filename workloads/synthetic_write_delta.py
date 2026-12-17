@@ -209,7 +209,7 @@ def _write_step(n_rows: int) -> WorkloadStep:
 # via _ROWS_PER_SCALE keyed on --scale. The module exposes a single
 # Workload pinned at SF=1 here; the bench runner passes scale through
 # to compute the actual N at run-time would require a richer
-# interface than the current `WORKLOAD` constant — for now the SF=1
+# interface than the current `WORKLOAD` constant; for now the SF=1
 # row count is the only published shape.
 WORKLOAD = Workload(
     name="synthetic_write_delta",

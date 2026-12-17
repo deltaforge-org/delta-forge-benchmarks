@@ -1,0 +1,1 @@
+{"engine_versions": {"duckdb": {"name": "duckdb", "duckdb_version": "2.0.1", "threads_env": null, "memory_limit_env": null}}, "cold_starts": {"duckdb": {"import_to_session_ready_ms": 95.18562200537417, "session_to_first_query_ms": 2.8247279988136142}}}

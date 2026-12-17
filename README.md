@@ -3,11 +3,11 @@
 Reproducible, scripted, single-host benchmark suite. Five workloads,
 four engines, the **same plain Delta tables** on the **same hardware**:
 
-- **TPC-H** — 22 queries, 8 tables
-- **TPC-DS** — 99 queries, 24 tables
-- **SSB** — 13 queries, 5-table star
-- **JOB** — 113 queries, 21-table IMDB snapshot
-- **Synthetic writes** — 10M-row CTAS from deterministic in-memory generators
+- **TPC-H**: 22 queries, 8 tables
+- **TPC-DS**: 99 queries, 24 tables
+- **SSB**: 13 queries, 5-table star
+- **JOB**: 113 queries, 21-table IMDB snapshot
+- **Synthetic writes**: 10M-row CTAS from deterministic in-memory generators
 
 Engines: **DeltaForge** vs **DuckDB** (read-only `delta` extension) vs
 **Spark default** vs **Spark tuned**.
@@ -22,29 +22,52 @@ tables on each per-benchmark page linked below.
 
 | Benchmark | df (ms) | DuckDB (ms) | Spark default (ms) | Spark tuned (ms) | Detail |
 | --- | ---: | ---: | ---: | ---: | --- |
-| [TPC-H](published/tpch.md) | **255** | **173** | 1,478 | 1,528 | 22 queries |
-| [TPC-DS](published/tpcds.md) | **271** | **171** | 1,568 (8 fail) | 1,464 | 99 queries |
-| [SSB](published/ssb.md) | **191** | **75** | 685 | 628 | 13 queries |
-| [JOB](published/job.md) | **976** | **632** | crashed | crashed | 113 queries |
+| [TPC-H](published/tpch.md) | **181** | **147** | 1,785 | 1,950 (q05: 2 of 10 runs out of memory) | 22 queries |
+| [TPC-DS](published/tpcds.md) | **240** | **190** | 1,758 | 1,795 | 99 queries |
+| [SSB](published/ssb.md) | **141** | **91** | 819 | 854 | 13 queries |
+| [JOB](published/job.md) | **971** | **377** | 4,833 | stopped (see below) | 113 queries |
 
-DuckDB wins every read at SF=1 (1.5x-2.5x faster than df). df beats both
-Spark profiles by 5x-8x on every read. **JOB exposed a Spark stability
-limit**: Spark default's JVM crashed after q06d (21 of 113 queries
-completed) and Spark tuned failed to start on the JOB engine. We do
-not publish a median for the partial Spark runs because the 21
-successful queries are an unrepresentative early subset, not a
-random sample. df and DuckDB completed all 113.
+Measured on DeltaForge 1.8.0, DuckDB 2.0.1, and Spark 4.3.0 with
+delta-spark 4.5.0, on December 17, 2026.
+
+DuckDB is faster than df on every read suite at SF=1, by 1.2x (TPC-H) to
+2.6x (JOB). df is 5x to 11x faster than both Spark profiles on every read
+suite. Spark default now completes all 113 JOB queries (in the previous
+publish its JVM crashed after 21). **Spark tuned does not finish JOB**:
+its first query, q01a, took 37 minutes on the cold run and its first warm
+run was still going after 9 minutes, all of it a single-threaded broadcast
+build caused by the profile's 100 MB broadcast threshold. We stopped it
+and publish no JOB median for it. Spark tuned also lost 2 of its 10 TPC-H
+q05 executions to a Java heap `OutOfMemoryError`; its q05 median is over
+the 7 successful warm runs.
+
+**Correctness.** DuckDB and Spark return identical results on every SSB
+and JOB query. On 4 TPC-H and 28 TPC-DS queries their result hashes
+differ, and a value-by-value comparison
+([`reports/check_numeric_agreement.py`](reports/check_numeric_agreement.py))
+shows why: on 31 of them the numbers agree and only their type differs
+(DuckDB returns doubles, Spark returns decimals rounded to their scale).
+On TPC-DS q78, 2 cells differ by 0.01 because the exact ratios are
+half-way ties (23/40 = 0.575 and 41/40 = 1.025): Spark rounds the decimal
+half up, while DuckDB rounds a binary double that sits just below the
+tie. DeltaForge is checked by row count, not by hash (see
+[methodology](published/methodology.md#correctness-check)).
 
 ### Write throughput (10M rows, plain Delta CTAS, synthetic source)
 
 | Engine | warm-median (ms) | rows/sec | vs df |
 | --- | ---: | ---: | ---: |
-| **[DeltaForge](published/writes.md)** | **1,542** | **6.48 M** | 1.00x |
-| Spark default | 6,640 | 1.51 M | 0.23x |
-| Spark tuned | 6,228 | 1.61 M | 0.25x |
+| **[DeltaForge](published/writes.md)** | **2,369** | **4.22 M** | 1.00x |
+| Spark default | 5,970 | 1.68 M | 0.40x |
+| Spark tuned | 5,713 | 1.75 M | 0.41x |
 
-**df writes Delta tables ~4x faster than Spark on single-node.** DuckDB
-sits this out (its `delta` extension is read-only).
+**df writes Delta tables about 2.5x faster than Spark on a single node.**
+DuckDB sits this out (its `delta` extension is read-only). The virtual
+disk was much slower during this publish than during the previous one
+(the harness's write probe measured 113-217 MB/s, against 698-815 MB/s
+in May 2026). df's write time rose from 1,542 ms to 2,369 ms over the
+same period while Spark's fell slightly; how much of df's change comes
+from the disk has not been isolated.
 
 [All results pages →](published/index.md) ·
 [Methodology →](published/methodology.md)
@@ -99,9 +122,12 @@ docker run --rm -e DELTA_FORGE_LICENSE_KEY=<your-key> -v "$PWD/results:/results"
 ```
 
 Every run ends by writing a `report.md` (per-query timings) and a cross-engine
-**correctness verdict** into the results dir: the same query's result on
-DeltaForge, DuckDB, and Spark is hashed and compared, so you can see for yourself
-that the answers are identical, not just that the timings differ.
+**correctness check** into the results dir: DuckDB's and Spark's result rows for
+each query are hashed and compared, and every engine's row count is recorded.
+DeltaForge is timed through `SHOW STATS ACTUAL`, which returns statistics rather
+than the rows, so its answers are checked by row count, not by hash. The hash
+compares values as text, so a decimal from one engine and a double from another
+are reported as a difference even when the numbers agree.
 
 A free license key takes a minute at
 [console.deltaforge.org](https://console.deltaforge.org); results land in
@@ -166,8 +192,9 @@ database) down when finished.
 Each run is saved under `results/<timestamp>-<host>-<tag>/`:
 
 - `report.md` -- per-query cold/warm timings per engine, plus the cross-engine
-  **correctness verdict** (the same query's result on DeltaForge, DuckDB, and
-  Spark is hashed and compared; the report states plainly whether they agree).
+  **correctness check** (DuckDB's and Spark's result rows hashed and compared,
+  every engine's row count recorded; the report lists every query where the
+  hashes differ).
 - `summary.csv` -- one row per (workload, engine, query) for your own analysis.
 - `manifest.json` + `raw/*.jsonl` -- host facts, engine versions, and every
   individual measurement, so nothing is hidden behind the headline number.
@@ -213,13 +240,19 @@ Bigger scales need more disk and RAM (SF=1 ≈ 1 GB). Full details:
 ## Hardware (these numbers)
 
 ```text
-Workstation:       Intel Core i9-7980XE @ 2.60 GHz (18 physical / 36 threads, 32 GiB RAM)
+Workstation:       Intel Core i9-7980XE @ 2.60 GHz
 Host OS:           Microsoft Windows 11 Pro, build 26100
-Virtualization:    Hyper-V -> WSL2 (Ubuntu) -> Docker Desktop (containerd)
-Container OS:      Ubuntu 22.04.5 LTS (kernel 6.6.87.2-microsoft-standard-WSL2)
+Virtualization:    Hyper-V -> WSL2 -> Docker Desktop (containerd)
+WSL2 VM:           12 cores / 24 threads, 47 GiB RAM visible to the VM
+Container OS:      Ubuntu 24.04.5 LTS (kernel 6.6.87.2-microsoft-standard-WSL2)
 Container cgroup:  cpu=8 cores, memory=16384 MiB
 Bench data path:   ext4 on /dev/sde (Docker Desktop virtual disk inside the WSL2 VM)
+Disk probe:        read 131-2,822 MB/s, write 113-217 MB/s (256 MiB probe, per run)
 ```
+
+Every engine runs inside the same 8-CPU / 16 GiB cgroup, one engine at a
+time. Other heavy work on the workstation (a local Kubernetes test
+cluster) was paused for the duration of every measured run.
 
 A native Linux host with a passthrough NVMe drive would produce
 1.5-2x higher absolute throughput; **engine-to-engine ratios travel

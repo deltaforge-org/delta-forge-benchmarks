@@ -1,0 +1,1 @@
+{"engine_versions": {"df": {"name": "df", "control_url": "http://127.0.0.1:3000", "df_git_sha": "unset", "cli_path": "/usr/local/bin/deltaforge-cli", "cli_version": "delta-forge-cli 1.8.0", "worker_pid_at_start": 27}}, "cold_starts": {"df": {"import_to_session_ready_ms": 72.06123799551278, "session_to_first_query_ms": 150.92154999729246}}}

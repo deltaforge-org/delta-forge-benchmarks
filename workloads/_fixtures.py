@@ -5,13 +5,13 @@ The benchmark runs exclusively inside the Docker container where:
   - Generated TPC-H parquet lands at /workspace/data/tpch_sf{scale}/
   - Delta tables are written to /workspace/bench_delta/tpch_sf{scale}/
 
-DF load pattern (explicit schema + INSERT — avoids DECIMAL→Utf8 coercion):
+DF load pattern (explicit schema + INSERT, which avoids DECIMAL→Utf8 coercion):
   1. CREATE ZONE bench STORAGE_ROOT='/workspace/bench_delta'
   2. CREATE SCHEMA bench.tpch
   3. CREATE DELTA TABLE bench.tpch.<t> (<typed schema>) LOCATION 'tpch_sf{scale}/<t>'
   4. INSERT INTO bench.tpch.<t> SELECT * FROM read_parquet('file:///workspace/data/tpch_sf{scale}/<t>.parquet')
 
-Spark+Delta pattern (single-statement CTAS — Spark infers types from parquet):
+Spark+Delta pattern (single-statement CTAS; Spark infers types from parquet):
   CREATE OR REPLACE TABLE <t> USING DELTA AS
   SELECT * FROM parquet.`{data_dir}/{t}.parquet`
 """
@@ -254,7 +254,7 @@ def make_parquet_view_steps(measured: bool = False) -> list[WorkloadStep]:
     parquet from all engines."""
     steps: list[WorkloadStep] = []
     for table in TPCH_LOAD_ORDER:
-        # Spark default text — every engine has its own variant via per_engine_sql.
+        # Spark default text; every engine has its own variant via per_engine_sql.
         default_sql = _spark_view_sql(table)
         steps.append(
             WorkloadStep(

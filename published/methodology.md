@@ -1,10 +1,10 @@
-# Methodology — DeltaForge benchmark suite
+# Methodology: DeltaForge benchmark suite
 
 The published numbers in this directory are produced by
 [`delta-forge-benchmarks/`](../). This page documents what each
 number means and what it does not.
 
-Related pages: [Index](index.md) — [TPC-H](tpch.md) — [TPC-DS](tpcds.md) — [SSB](ssb.md) — [JOB](job.md) — [Writes](writes.md)
+Related pages: [Index](index.md) · [TPC-H](tpch.md) · [TPC-DS](tpcds.md) · [SSB](ssb.md) · [JOB](job.md) · [Writes](writes.md)
 
 ## What the suite measures
 
@@ -23,15 +23,15 @@ on the same hardware:
 
 | Engine | Version | Mode | Reading Delta via |
 | --- | --- | --- | --- |
-| **DeltaForge** | DeltaForge release in image manifest | server + worker (single host) | native `OPEN DELTA TABLE` |
-| **DuckDB** | as pinned in `requirements.txt` | in-process Python | `delta` extension (`delta_scan(...)`) |
-| **Spark (default)** | PySpark 4.0.0 + delta-spark 4.0.0 | `local[*]`, 4 GB driver, no AQE override | `USING delta OPTIONS (path '...')` |
-| **Spark (tuned)** | same | `local[*]`, 8 GB driver + 4 GB off-heap, AQE / DPP / runtime bloom filter / ANSI / CBO on | `USING delta OPTIONS (path '...')` |
+| **DeltaForge** | release baked into the image (`DF_VERSION`, recorded in each run's manifest) | platform (control plane) plus the co-located compute node it starts, one host | catalog: `REGISTER DELTA TABLE` once, qualified names per query |
+| **DuckDB** | as resolved from `requirements.txt`, recorded per run | in-process Python | `delta` extension (`delta_scan(...)`) |
+| **Spark (default)** | PySpark 4.3.x + delta-spark 4.5.x, exact versions recorded per run | `local[*]`, 12 GB driver (stock heap is too small for JOB), no AQE override | `USING delta OPTIONS (path '...')` |
+| **Spark (tuned)** | same | `local[*]`, 12 GB driver + 4 GB off-heap, AQE / DPP / runtime bloom filter / ANSI / CBO on | `USING delta OPTIONS (path '...')` |
 
 The full spark-tuned config is committed verbatim in [`engines/spark_tuned_engine.py`](../engines/spark_tuned_engine.py)
 with a one-line rationale per setting.
 
-## Fixture protocol — "plain Delta"
+## Fixture protocol: "plain Delta"
 
 Every benchmark reads from Delta tables written with all advanced
 features explicitly **disabled**:
@@ -44,7 +44,7 @@ This is the same baseline Delta protocol DuckDB's read-only delta
 extension supports. Without this constraint, DuckDB would drop out and
 the comparison would collapse to df vs Spark only.
 
-## Run protocol — "1 cold + 9 warm"
+## Run protocol: "1 cold + 9 warm"
 
 For every (engine, query) pair the suite runs **1 cold + 9 warm**
 executions. Warm runs are inside the same engine instance, so the
@@ -62,13 +62,17 @@ and TPC-DS publications.
 This is where most "Spark is X times slower" benchmarks lose
 credibility. The contract:
 
-- **DeltaForge:** the per-query SQL prepends an `OPEN DELTA TABLE
-  '<path>' AS <name>` statement for every table the query needs, then
-  the SELECT. The df engine adapter wraps **only the final SELECT** in
-  a `SHOW STATS ACTUAL` envelope and reports its server-side
-  `total_time_ms` (plan + compile + execute + drain) as df's number.
-  The OPEN preamble runs in the same CLI invocation but is
-  **excluded** from the published time.
+- **DeltaForge:** the Delta tables are registered in the catalog
+  once per session, in untimed setup (`REGISTER DELTA TABLE
+  <zone>.<schema>.<table> LOCATION '<table>'`), and each query names
+  them by their qualified `zone.schema.table` name. The df engine
+  adapter wraps the SELECT in a `SHOW STATS ACTUAL` envelope and
+  reports its server-side `total_time_ms` as df's number: session
+  authorization + planning + execution + streaming the result. The
+  query runs on the compute node the platform starts on the same host.
+  Network transport between the CLI, the control plane, and the compute
+  node is not in the published time (see "What is not captured"); the
+  authorization step is, although the in-process engines have none.
 
 - **DuckDB:** views are registered once in untimed setup
   (`INSTALL delta; LOAD delta; CREATE OR REPLACE VIEW <t> AS SELECT *
@@ -126,14 +130,29 @@ Captured by the harness into each run's `manifest.json`. The published
 table sits on:
 
 ```text
-Workstation:       Intel Core i9-7980XE @ 2.60 GHz (18 physical / 36 threads, 32 GiB RAM)
+Run date:          December 17, 2026
+Workstation:       Intel Core i9-7980XE @ 2.60 GHz
 Host OS:           Microsoft Windows 11 Pro, build 26100
-Virtualization:    Hyper-V → WSL2 (Ubuntu) → Docker Desktop (containerd)
-Container OS:      Ubuntu 22.04.5 LTS (kernel 6.6.87.2-microsoft-standard-WSL2)
+Virtualization:    Hyper-V -> WSL2 -> Docker Desktop (containerd)
+WSL2 VM:           12 cores / 24 threads, 47 GiB RAM visible to the VM
+Container OS:      Ubuntu 24.04.5 LTS (kernel 6.6.87.2-microsoft-standard-WSL2)
 Container cgroup:  cpu=8 cores, memory=16384 MiB
 Bench data path:   ext4 on /dev/sde (Docker Desktop virtual disk inside the WSL2 VM)
-Disk throughput:   read ~1.3-2.1 GB/s, write ~470-750 MB/s (measured per-run)
+Disk probe:        read 131-2,822 MB/s, write 113-217 MB/s (256 MiB probe, per run)
 ```
+
+Every engine runs inside the same 8-CPU / 16 GiB cgroup, one engine at a
+time. Other heavy work on the workstation (a local Kubernetes test cluster)
+was paused for the duration of every measured run.
+
+**The disk was slower during this publish than during the previous one.**
+The previous publish (May 2026) measured write throughput of 698-815 MB/s
+on the same virtual disk; this one measured 113-217 MB/s. The read suites
+are served mostly from the page cache after the cold run, so the
+warm-median is the number least affected. The write benchmark is not: df's
+10M-row CTAS rose from 1,542 ms to 2,369 ms between the two publishes while
+Spark's fell slightly, and how much of df's change comes from the disk has
+not been isolated.
 
 The bench data lives on the WSL2-internal ext4 disk, not on the 9P-mounted
 Windows path. The 9P bridge is what backs `/workspace` (the source-tree
@@ -159,33 +178,96 @@ travels.
 
 ## Reproducibility
 
-Every published number can be reproduced from the repo:
+Every published number can be reproduced from the repo with the benchmark
+container, which bakes in the signed DeltaForge release (platform, CLI and
+compute node) and builds every fixture on first use. Each benchmark was run
+in its own fresh container, pinned to the published envelope:
 
 ```bash
-# 1. Build / pull the bench Docker image (see ../README.md "Public image").
-# 2. Generate the fixtures (one per scale; takes single-digit minutes each):
-docker compose exec bench python data_gen/generate_tpch_delta.py --scale 1
-docker compose exec bench python data_gen/generate_tpcds_delta.py --scale 1
-docker compose exec bench python data_gen/generate_ssb_delta.py    --scale 1
-docker compose exec bench python data_gen/generate_job_delta.py
-# 3. Run the benches:
-docker compose exec bench python bench_runner.py \
-    --scale 1 --engines df,duckdb,spark-default,spark-tuned \
-    --workloads tpch_read_delta,tpcds_read_delta,ssb_read_delta,job_read_delta
+git clone https://github.com/deltaforge-org/delta-forge-benchmarks
+cd delta-forge-benchmarks
+# Pull the image for the release the tables were run on, or build it locally:
+#   docker build -f docker/Dockerfile --build-arg DF_VERSION=1.8.0 -t deltaforge-benchmark .
+IMAGE=ghcr.io/deltaforge-org/delta-forge-benchmarks:1.8.0
+
+for w in tpch_read_delta tpcds_read_delta ssb_read_delta job_read_delta; do
+  docker run --rm --cpus=8 --memory=16g \
+    -e DELTA_FORGE_LICENSE_KEY=<your-key> \
+    -v dfbench-activation:/home/bench/.deltaforge \
+    -v "$PWD/results:/results" \
+    "$IMAGE" --scale 1 --engines df,duckdb,spark-default,spark-tuned --workloads "$w"
+done
+docker run --rm --cpus=8 --memory=16g \
+  -e DELTA_FORGE_LICENSE_KEY=<your-key> \
+  -v dfbench-activation:/home/bench/.deltaforge \
+  -v "$PWD/results:/results" \
+  "$IMAGE" --scale 1 --engines df,spark-default,spark-tuned --workloads synthetic_write_delta
 ```
 
-Output lands in `results/<timestamp>-<host>/`. Each run's `manifest.json`
-records engine versions, host facts, hardware spec, and the data SHA-256
-of every Delta table read.
+The `dfbench-activation` volume keeps one device activation across the
+runs. Output lands in `results/<timestamp>-<host>-<tag>/`. Each run's
+`manifest.json` records engine versions, host facts, hardware spec, and
+the SHA-256 of every fixture source file, and `report.md` carries the
+cross-engine correctness check described below.
+
+## Correctness check
+
+Every DuckDB and Spark result is hashed (rows sorted, each cell rendered
+as text) and the hashes are compared per query; every engine's row count is
+recorded. DeltaForge is timed through `SHOW STATS ACTUAL`, which returns
+the statistics rather than the result rows, so DeltaForge is checked by row
+count, not by hash.
+
+Because the hash compares text, a double and a decimal hash differently
+even when they are the same number. In this publish DuckDB and Spark agree
+on every SSB and JOB query; their hashes differ on 4 TPC-H queries (q01,
+q08, q14, q17) and 28 TPC-DS queries, the same queries as in the previous
+publish. All of them compute averages or ratios. A value-by-value
+comparison of those queries
+([`reports/check_numeric_agreement.py`](../reports/check_numeric_agreement.py),
+tolerance 1e-6 absolute or 1e-9 relative) finds:
+
+- **31 queries agree.** DuckDB returns doubles; Spark returns decimals
+  rounded to their scale, for example `25.522005853257337` against
+  `25.522006` on TPC-H q01.
+- **TPC-DS q78 differs in 2 of its 100 rows, by 0.01.** The query
+  computes `round(ss_qty * 1.00 / other_qty, 2)`, and on those two rows
+  the exact ratio is a half-way tie: 23/40 = 0.575 and 41/40 = 1.025.
+  Spark keeps the division in decimal and rounds half up (0.58, 1.03);
+  DuckDB computes the division as a double, which sits just below the tie
+  in binary, and rounds down (0.57, 1.02). This is a rounding-mode
+  difference on exact ties, not a wrong join or aggregate.
+
+To repeat the check after a run:
+
+```bash
+docker run --rm -v dfbench-data:/workspace/data \
+  --entrypoint /workspace/.venv/bin/python "$IMAGE" \
+  /workspace/reports/check_numeric_agreement.py tpcds q02,q07,q78
+```
+
+## Runs that did not finish
+
+- **Spark tuned on JOB.** Its first query, q01a, took 2,239 s on the cold
+  run, and the first warm run was still going after 9 minutes. The time
+  went into a single-threaded broadcast build: the tuned profile raises
+  the broadcast threshold to 100 MB, and on JOB that makes Spark broadcast
+  a large intermediate result. At that rate the 1,130 executions would
+  not finish in any practical time, so the run was stopped and no JOB
+  median is published for Spark tuned. Spark default (10 MB threshold)
+  completes all 113 JOB queries.
+- **Spark tuned on TPC-H q05.** 2 of its 10 executions (warm runs 8 and 9)
+  failed with `java.lang.OutOfMemoryError: Java heap space` in the 12 GB
+  driver. Its q05 median is over the 7 successful warm runs.
 
 ## Honest losses, in writing
 
 DeltaForge is **not faster than DuckDB on most queries.** DuckDB is the
 state of the art for vectorized single-node OLAP, and at SF=1 (where
 fixture sizes are in the hundreds of MB) the contest is a fair fight
-between two read-optimized engines. DeltaForge typically lands within
-1-2x of DuckDB on warm-median and beats Spark by a wide margin across
-all workloads.
+between two read-optimized engines. In this publish DuckDB's warm-median
+is 1.2x (TPC-H) to 2.6x (JOB) faster than DeltaForge's, and DeltaForge
+is 5x to 11x faster than both Spark profiles on every read suite.
 
 The point of publishing this suite is **not** to claim DeltaForge wins
 every query. It is to publish honest numbers from a reproducible

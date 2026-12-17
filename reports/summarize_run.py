@@ -49,7 +49,7 @@ def main(run_dir: str) -> None:
     name_col = max(8, max(len(e) for e in engines) + 2)
     col = max(12, name_col)
     hdr = f"{'query':<10}" + "".join(f"{e:>{col}}" for e in engines)
-    print("Warm-median execution time (ms), per engine — server-side for df, wall for in-process engines")
+    print("Warm-median execution time (ms), per engine: server-side for df, wall for in-process engines")
     print(hdr)
     print("-" * len(hdr))
     totals: dict[str, list[float]] = {e: [] for e in engines}

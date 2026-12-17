@@ -148,7 +148,7 @@ def main() -> int:
     print(f"  inferred rows/s:  {sk_rows / (sk_ms / 1000.0):>10,.0f}")
 
     if sk_rows != ROWS or df_rows != ROWS:
-        print(f"\n*** ROW COUNT MISMATCH — expected {ROWS:,} per engine ***")
+        print(f"\n*** ROW COUNT MISMATCH: expected {ROWS:,} per engine ***")
         return 1
     return 0
 

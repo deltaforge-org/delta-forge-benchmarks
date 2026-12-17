@@ -1,4 +1,4 @@
-# Scale-out concurrency — DeltaForge benchmark
+# Scale-out concurrency: DeltaForge benchmark
 
 Per-query latency curve as independent workers are added. This is the
 honest version of the TPC-DS Throughput Test for an architecture

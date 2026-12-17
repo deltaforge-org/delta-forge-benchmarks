@@ -283,7 +283,7 @@ try {
         Fail "A probe query did not return a result within 90s (compute did not come up, or auth failed)." `
              @("Check DF_USERNAME/DF_PASSWORD in .env and the platform log: $PlatformLog")
     }
-    Ok "license OK — platform is serving queries"
+    Ok "license OK, platform is serving queries"
 
     # ----- assemble harness args ---------------------------------------------
 

@@ -1,4 +1,4 @@
-# Graph analytics: GPU vs CPU — DeltaForge benchmark
+# Graph analytics, GPU vs CPU: DeltaForge benchmark
 
 This page is generated from a run of the `graph_gpu_vs_cpu` workload. It
 has not been populated yet on this checkout.

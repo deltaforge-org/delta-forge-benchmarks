@@ -62,13 +62,19 @@ def load_engine_records(jsonl_path: Path) -> tuple[dict, dict]:
 
     warm_medians_by_query: {q_id: median_warm_ms or None for failed}
     summary: {"ok": int, "fail": int, "first_error": str|None,
-              "cold_start_ready_ms": float|None}
+              "n_queries": int, "reached": int}
+
+    "reached" counts the queries that have at least one record, cold or warm,
+    ok or failed. A run stopped from outside (killed, or a host limit) leaves
+    the queries after the stop point with no record at all, which is neither
+    a success nor a recorded failure; the completion summary reports it.
     """
     warm: dict[str, list[float]] = defaultdict(list)
     cold: dict[str, float] = {}
     fail = 0
     ok = 0
     first_err: str | None = None
+    reached: set[str] = set()
     for line in jsonl_path.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
@@ -76,6 +82,7 @@ def load_engine_records(jsonl_path: Path) -> tuple[dict, dict]:
         sid = r.get("step_id") or ""
         if not sid.startswith("q"):
             continue
+        reached.add(sid)
         wall = r.get("wall_ms")
         eng = r.get("engine_reported_ms")
         ms = eng if eng is not None else wall
@@ -99,6 +106,7 @@ def load_engine_records(jsonl_path: Path) -> tuple[dict, dict]:
         "fail": fail,
         "first_error": first_err,
         "n_queries": len(warm),
+        "reached": len(reached),
     }
 
 
@@ -263,7 +271,8 @@ Raw per-step records: [`{results_dir.name}/raw/`](../{rd}/raw/).
 Manifest: [`{results_dir.name}/manifest.json`](../{rd}/manifest.json)."""
 
 
-def render_bench_md(bench: str, results_dir: Path, manifest: dict) -> str:
+def render_bench_md(bench: str, results_dir: Path, manifest: dict,
+                    notes: dict[str, str]) -> str:
     """Produce the per-bench publish markdown."""
     title, subtitle = BENCH_TITLES[bench]
     raw_dir = results_dir / "raw"
@@ -275,7 +284,8 @@ def render_bench_md(bench: str, results_dir: Path, manifest: dict) -> str:
         jsonl = raw_dir / f"{eng}.jsonl"
         if not jsonl.exists():
             medians[eng] = {}
-            summaries[eng] = {"ok": 0, "fail": 0, "first_error": "engine not run", "n_queries": 0}
+            summaries[eng] = {"ok": 0, "fail": 0, "first_error": "engine not run",
+                              "n_queries": 0, "reached": 0}
             continue
         m, s = load_engine_records(jsonl)
         medians[eng] = m
@@ -319,13 +329,20 @@ def render_bench_md(bench: str, results_dir: Path, manifest: dict) -> str:
     comp_rows = []
     for eng in ENGINE_ORDER:
         s = summaries[eng]
-        n_total = s["ok"] + s["fail"]
         ok_q = sum(1 for v in medians[eng].values() if v is not None)
+        if s["first_error"]:
+            note = s["first_error"]
+        elif s["reached"] < len(qs):
+            note = f"run stopped after reaching {s['reached']} of {len(qs)} queries"
+        else:
+            note = "no failures"
+        if eng in notes:
+            note = f"{note}; {notes[eng]}"
         comp_rows.append((
             ENGINE_LABEL[eng],
             f"{ok_q} / {len(qs)}",
             fmt_ms(agg[eng]),
-            s["first_error"] or "no failures",
+            note,
         ))
 
     neighbour_name, neighbour_file = BENCH_NEIGHBOURS[bench]
@@ -339,7 +356,7 @@ def render_bench_md(bench: str, results_dir: Path, manifest: dict) -> str:
 
 ## Completion summary
 
-{render_table(comp_rows, [("engine", "---"), ("queries completed", "---:"), ("warm-median (ms)", "---:"), ("first error", "---")])}
+{render_table(comp_rows, [("engine", "---"), ("queries completed", "---:"), ("warm-median (ms)", "---:"), ("notes", "---")])}
 
 ## Warm-median execution time (ms)
 
@@ -367,7 +384,8 @@ Next: [{neighbour_name}]({neighbour_file}) · [Methodology](methodology.md) · [
     return md
 
 
-def render_write_md(bench: str, results_dir: Path, manifest: dict) -> str:
+def render_write_md(bench: str, results_dir: Path, manifest: dict,
+                    notes: dict[str, str]) -> str:
     """Produce the write-bench publish markdown (throughput-oriented)."""
     title, subtitle = BENCH_TITLES[bench]
     n_rows = WRITE_ROW_COUNTS[bench]
@@ -430,17 +448,23 @@ def render_write_md(bench: str, results_dir: Path, manifest: dict) -> str:
     for eng in ENGINE_ORDER:
         s = per_engine_stats.get(eng)
         if s is None:
-            headline_rows.append((ENGINE_LABEL[eng], "skipped", "-", "-", "-", "engine not run"))
+            note = "engine not run"
+            if eng in notes:
+                note = f"{note}; {notes[eng]}"
+            headline_rows.append((ENGINE_LABEL[eng], "skipped", "-", "-", "-", note))
             continue
         ok_total = s["ok"]
         n_total = ok_total + s["fail"]
+        note = s["first_error"] or "ok"
+        if eng in notes:
+            note = f"{note}; {notes[eng]}"
         headline_rows.append((
             ENGINE_LABEL[eng],
             f"{ok_total} / {n_total}",
             fmt_ms(s["warm_median_ms"]),
             f"{s['rows_per_sec'] / 1_000_000:.2f}M",
             f"{s['rows_per_sec'] * rows_per_byte / 1e6:.1f}",
-            s["first_error"] or "ok",
+            note,
         ))
 
     # Detailed stats: cold, warm-min, warm-median, warm-p95, warm-max
@@ -578,13 +602,29 @@ def main() -> int:
     p.add_argument("--results-dir", required=True, type=Path)
     p.add_argument("--bench", required=True, choices=list(BENCH_TITLES.keys()))
     p.add_argument("--out", required=True, type=Path)
+    p.add_argument("--engine-note", action="append", default=[], metavar="ENGINE=TEXT",
+                   help="Append TEXT to ENGINE's notes cell in the completion table, "
+                        "e.g. why a run was stopped. Repeatable; ENGINE is one of "
+                        + ", ".join(ENGINE_ORDER) + ".")
     args = p.parse_args()
+
+    notes: dict[str, str] = {}
+    for item in args.engine_note:
+        eng, sep, text = item.partition("=")
+        eng, text = eng.strip(), text.strip()
+        if not sep or eng not in ENGINE_ORDER or not text:
+            p.error(f"--engine-note expects ENGINE=TEXT with ENGINE in "
+                    f"{', '.join(ENGINE_ORDER)}; got {item!r}")
+        if "|" in text or "\n" in text:
+            p.error(f"--engine-note text must not contain '|' or a newline "
+                    f"(it lands in a markdown table cell); got {item!r}")
+        notes[eng] = f"{notes[eng]}; {text}" if eng in notes else text
 
     manifest = json.loads((args.results_dir / "manifest.json").read_text(encoding="utf-8"))
     if args.bench in WRITE_WORKLOADS:
-        md = render_write_md(args.bench, args.results_dir, manifest)
+        md = render_write_md(args.bench, args.results_dir, manifest, notes)
     else:
-        md = render_bench_md(args.bench, args.results_dir, manifest)
+        md = render_bench_md(args.bench, args.results_dir, manifest, notes)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(md, encoding="utf-8")
     print(f"wrote {args.out}")

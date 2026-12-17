@@ -1,0 +1,343 @@
+{
+  "cold_starts": {
+    "df": {
+      "import_to_session_ready_ms": 65.40939101250842,
+      "session_to_first_query_ms": 241.50305800139904
+    },
+    "duckdb": {
+      "import_to_session_ready_ms": 92.14222899754532,
+      "session_to_first_query_ms": 43.94799898727797
+    },
+    "spark-default": {
+      "import_to_session_ready_ms": 10671.63698002696,
+      "session_to_first_query_ms": 2992.117285990389
+    }
+  },
+  "data_hashes_by_workload": {
+    "job_read_delta": {
+      "aka_name.parquet": "d78e8877c9ec3cedba5912090e28d2391673cb535740e2d714dcf065e78c01e2",
+      "aka_title.parquet": "1bf5985fc0c0f3419eb8a82b7a4e6d15dd2f12fb1b43f1b6040813a45e9124e8",
+      "cast_info.parquet": "054eafe0ac4df8d05b1054eb58940ec10927810a4ce00beb13de8e1e93b916e9",
+      "char_name.parquet": "8be689b96a745fe9d1571ef551368b61e7bd30735f47896abcfb81d59949add8",
+      "comp_cast_type.parquet": "c9a9cc7442ab184dbc2ac067d194426ab493d52168624b9e4a62c408bbe712d8",
+      "company_name.parquet": "be60a258d3d3ecf2334bb509c8aa8ef8600e93d04d43ca5b7c4b226f38fc726e",
+      "company_type.parquet": "f9520ee00bfd6072fed0e242711f0ea5545f5396429764da92abd1aa82c774ef",
+      "complete_cast.parquet": "33a3e5f9650f44dd67238ce62448bd9581216d2081e3ed256ce6ea648a54722a",
+      "info_type.parquet": "fcefafa93000a0e0a276588e42f16e91ac44cdef19859fe15bd61571a4b27c15",
+      "keyword.parquet": "94be3a4f619fffe6c06dc48bbe954cd648224aa60a3cc7834eaf93b0ddec86b9",
+      "kind_type.parquet": "f05a0cb2861f71fa7fa34917696b4232b909df45e4c1e8e20bed0b14ace44085",
+      "link_type.parquet": "df922a719ef9814f7c7afc38cba7d6d475b80009cecf80e055cdb2a8780753fa",
+      "movie_companies.parquet": "245ee4d7579464d46d683693f58f412eae005020231c1d9fffa748e84814ec2c",
+      "movie_info.parquet": "97847ed671a40949d91636daf308929831a816e37a584690a0455d6e0241e242",
+      "movie_info_idx.parquet": "cb73388e0560d831fa57203f13fc55dbbe77ccae3b07a9995029972607ceca79",
+      "movie_keyword.parquet": "c665ab188705b937acba8ba9ca0a1faffb6ac288c1282880ab9f9ac032ea93d2",
+      "movie_link.parquet": "8041671284f0ddd55fb13cba6aa032e8b02091cf8f0a648d4d03168d1e785e8f",
+      "name.parquet": "9a15ce237a9d1a6aa70834cd3209d1aaf4c3cae7609cebd8bf565f796a301bd5",
+      "person_info.parquet": "b393806b8c32828a06d4fdf829400564a2379cc896f06c985497cb316c74140d",
+      "role_type.parquet": "d2ea878e987cec28d59d7a4039e2b3cb9553d910c1cf9067bed5a87154dc7b10",
+      "title.parquet": "2443afb118feecc4ddf2c3b5ee8481fd922be92e71880347f5528b1e42487805"
+    }
+  },
+  "elapsed_seconds": 15303.457,
+  "engine_versions": {
+    "df": {
+      "cli_path": "/usr/local/bin/deltaforge-cli",
+      "cli_version": "delta-forge-cli 1.8.0",
+      "control_url": "http://127.0.0.1:3000",
+      "df_git_sha": "unset",
+      "name": "df",
+      "worker_pid_at_start": 26
+    },
+    "duckdb": {
+      "duckdb_version": "2.0.1",
+      "memory_limit_env": null,
+      "name": "duckdb",
+      "threads_env": null
+    },
+    "spark-default": {
+      "config_keys": {
+        "spark.driver.memory": "12g",
+        "spark.log.level": "WARN",
+        "spark.master": "local[*]",
+        "spark.sql.catalog.spark_catalog": "org.apache.spark.sql.delta.catalog.DeltaCatalog",
+        "spark.sql.extensions": "io.delta.sql.DeltaSparkSessionExtension",
+        "spark.task.maxFailures": "1",
+        "spark.ui.showConsoleProgress": "false"
+      },
+      "config_source": "engines/_spark_session.py",
+      "name": "spark-default",
+      "resolved_config": {
+        "spark.driver.memory": "12g",
+        "spark.log.level": "WARN",
+        "spark.master": "local[*]",
+        "spark.sql.catalog.spark_catalog": "org.apache.spark.sql.delta.catalog.DeltaCatalog",
+        "spark.sql.extensions": "io.delta.sql.DeltaSparkSessionExtension",
+        "spark.task.maxFailures": "1",
+        "spark.ui.showConsoleProgress": "false"
+      },
+      "spark_app_name": "delta-forge-bench-spark-default",
+      "spark_master": "local[*]",
+      "spark_version": "4.3.0"
+    }
+  },
+  "engines": [
+    "df",
+    "duckdb",
+    "spark-default",
+    "spark-tuned"
+  ],
+  "host": {
+    "captured_at_utc": "2026-12-17T03:42:06+00:00",
+    "cgroup": {
+      "cpu_period_us": 100000,
+      "cpu_quota": "800000",
+      "cpu_quota_cores": 8.0,
+      "memory_max": "17179869184",
+      "memory_max_mb": 16384.0,
+      "path": "/sys/fs/cgroup"
+    },
+    "cpu": {
+      "cache_size": "25344 KB",
+      "cpufreq": {},
+      "family": "6",
+      "flags": [
+        "fpu",
+        "vme",
+        "de",
+        "pse",
+        "tsc",
+        "msr",
+        "pae",
+        "mce",
+        "cx8",
+        "apic",
+        "sep",
+        "mtrr",
+        "pge",
+        "mca",
+        "cmov",
+        "pat",
+        "pse36",
+        "clflush",
+        "mmx",
+        "fxsr",
+        "sse",
+        "sse2",
+        "ss",
+        "ht",
+        "syscall",
+        "nx",
+        "pdpe1gb",
+        "rdtscp",
+        "lm",
+        "constant_tsc",
+        "arch_perfmon",
+        "rep_good",
+        "nopl",
+        "xtopology",
+        "tsc_reliable",
+        "nonstop_tsc",
+        "cpuid",
+        "tsc_known_freq",
+        "pni",
+        "pclmulqdq",
+        "vmx",
+        "ssse3",
+        "fma",
+        "cx16",
+        "pdcm",
+        "pcid",
+        "sse4_1",
+        "sse4_2",
+        "x2apic",
+        "movbe",
+        "popcnt",
+        "tsc_deadline_timer",
+        "aes",
+        "xsave",
+        "avx",
+        "f16c",
+        "rdrand",
+        "hypervisor",
+        "lahf_lm",
+        "abm",
+        "3dnowprefetch",
+        "pti",
+        "ssbd",
+        "ibrs",
+        "ibpb",
+        "stibp",
+        "tpr_shadow",
+        "ept",
+        "vpid",
+        "ept_ad",
+        "fsgsbase",
+        "tsc_adjust",
+        "bmi1",
+        "hle",
+        "avx2",
+        "smep",
+        "bmi2",
+        "erms",
+        "invpcid",
+        "rtm",
+        "avx512f",
+        "avx512dq",
+        "rdseed",
+        "adx",
+        "smap",
+        "clflushopt",
+        "clwb",
+        "avx512cd",
+        "avx512bw",
+        "avx512vl",
+        "xsaveopt",
+        "xsavec",
+        "xgetbv1",
+        "xsaves",
+        "vnmi",
+        "md_clear",
+        "flush_l1d",
+        "arch_capabilities"
+      ],
+      "isa": [
+        "aes",
+        "avx",
+        "avx2",
+        "avx512f",
+        "bmi2",
+        "fma",
+        "sse4_2"
+      ],
+      "logical_threads": 24,
+      "lscpu": {
+        "Architecture": "x86_64",
+        "BogoMIPS": "5184.00",
+        "Byte Order": "Little Endian",
+        "CPU family": "6",
+        "CPU op-mode(s)": "32-bit, 64-bit",
+        "Core(s) per socket": "12",
+        "Hypervisor vendor": "Microsoft",
+        "L1d cache": "384 KiB (12 instances)",
+        "L1i cache": "384 KiB (12 instances)",
+        "L2 cache": "12 MiB (12 instances)",
+        "L3 cache": "24.8 MiB (1 instance)",
+        "Model": "85",
+        "Model name": "Intel(R) Core(TM) i9-7980XE CPU @ 2.60GHz",
+        "NUMA node(s)": "1",
+        "NUMA node0 CPU(s)": "0-23",
+        "Socket(s)": "1",
+        "Stepping": "4",
+        "Thread(s) per core": "2",
+        "Vendor ID": "GenuineIntel",
+        "Virtualization": "VT-x",
+        "Virtualization type": "full"
+      },
+      "mhz_first_processor": 2592.001,
+      "microcode": "0xffffffff",
+      "model": "85",
+      "model_name": "Intel(R) Core(TM) i9-7980XE CPU @ 2.60GHz",
+      "physical_cores": 12,
+      "stepping": "4",
+      "vendor": "GenuineIntel"
+    },
+    "disk": {
+      "mount": {
+        "device": "/dev/sde",
+        "fstype": "ext4",
+        "mountpoint": "/workspace/data",
+        "options": [
+          "rw",
+          "relatime"
+        ],
+        "path": "/workspace/data/job"
+      },
+      "throughput_probe": {
+        "bytes": 268435456,
+        "read_mb_s": 2822.21,
+        "write_mb_s": 217.08
+      }
+    },
+    "env_pins": {
+      "BENCH_CPUS": "unset",
+      "BENCH_MEMORY": "unset",
+      "BENCH_SCALE_FACTOR": "unset",
+      "DELTA_SPARK_VERSION": "unset",
+      "DF_GIT_SHA": "unset",
+      "DF_VERSION": "1.8.0",
+      "JDK_VERSION": "unset",
+      "PYSPARK_VERSION": "unset"
+    },
+    "fqdn": "96e4ca0569f5",
+    "hostname": "96e4ca0569f5",
+    "java": {},
+    "memory": {
+      "Buffers": 705832,
+      "Cached": 15375000,
+      "Dirty": 588512,
+      "HugePages_Total": 0,
+      "MemAvailable": 17578096,
+      "MemFree": 927420,
+      "MemTotal": 49328260,
+      "SwapFree": 16480316,
+      "SwapTotal": 16777216
+    },
+    "os": {
+      "glibc": "2.39",
+      "kernel_release": "6.6.87.2-microsoft-standard-WSL2",
+      "kernel_version": "#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025",
+      "machine": "x86_64",
+      "os_release": {
+        "BUG_REPORT_URL": "https://bugs.launchpad.net/ubuntu/",
+        "HOME_URL": "https://www.ubuntu.com/",
+        "ID": "ubuntu",
+        "ID_LIKE": "debian",
+        "LOGO": "ubuntu-logo",
+        "NAME": "Ubuntu",
+        "PRETTY_NAME": "Ubuntu 24.04.5 LTS",
+        "PRIVACY_POLICY_URL": "https://www.ubuntu.com/legal/terms-and-policies/privacy-policy",
+        "SUPPORT_URL": "https://help.ubuntu.com/",
+        "UBUNTU_CODENAME": "noble",
+        "VERSION": "24.04.5 LTS (Noble Numbat)",
+        "VERSION_CODENAME": "noble",
+        "VERSION_ID": "24.04"
+      },
+      "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+      "uname": {
+        "machine": "x86_64",
+        "node": "96e4ca0569f5",
+        "processor": "x86_64",
+        "release": "6.6.87.2-microsoft-standard-WSL2",
+        "system": "Linux",
+        "version": "#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025"
+      }
+    },
+    "python": {
+      "delta-spark": "4.5.0",
+      "deltalake": "1.7.0",
+      "duckdb": "2.0.1",
+      "matplotlib": "3.11.2",
+      "pandas": "3.1.2",
+      "plotly": "7.2.0",
+      "psutil": "7.2.2",
+      "pyspark": "4.3.0",
+      "python_executable": "/workspace/.venv/bin/python",
+      "python_version": "3.12.3"
+    },
+    "schema_version": 1,
+    "virtualization": {
+      "container_hint": false,
+      "hypervisor_flag": true,
+      "systemd_detect_virt": "wsl",
+      "wsl2": true
+    }
+  },
+  "preflight_issues": [
+    "note: running under WSL2. Disk throughput is bottlenecked by the 9P host filesystem; published numbers should be from a native Linux host or a Linux VM with a passthrough disk."
+  ],
+  "scale": 1,
+  "schema_version": 2,
+  "workloads": [
+    "job_read_delta"
+  ]
+}

@@ -1,4 +1,4 @@
-# Writes — DeltaForge benchmark
+# Writes: DeltaForge benchmark
 
 Synthetic 10M-row CTAS into plain Delta from deterministic in-memory generators. **10,000,000 rows written by each engine into its own plain
 Delta directory from a deterministic synthetic source** (`generate_series`
@@ -18,10 +18,10 @@ DuckDB participates in every read benchmark in this suite.
 
 | engine | runs completed | warm-median (ms) | rows/sec | MB/sec (est) | notes |
 | --- | ---: | ---: | ---: | ---: | --- |
-| DeltaForge | 10 / 10 | 1,542.40 | 6.48M | 648.3 | ok |
+| DeltaForge | 10 / 10 | 2,368.75 | 4.22M | 422.2 | ok |
 | DuckDB | skipped | - | - | - | engine not run |
-| Spark (default) | 10 / 10 | 6,640.44 | 1.51M | 150.6 | ok |
-| Spark (tuned) | 10 / 10 | 6,227.78 | 1.61M | 160.6 | ok |
+| Spark (default) | 10 / 10 | 5,969.74 | 1.68M | 167.5 | ok |
+| Spark (tuned) | 10 / 10 | 5,713.17 | 1.75M | 175.0 | ok |
 
 MB/sec estimate uses ~100 bytes per row (the 9-column synthetic schema
 averages out around there); the real on-disk Snappy-compressed parquet
@@ -34,9 +34,9 @@ Wall-clock around the CTAS statement. 1 cold + 9 warm runs.
 
 | engine | cold (ms) | warm min (ms) | warm median (ms) | warm p95 (ms) | warm max (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| DeltaForge | 1,398.22 | 1,496.61 | 1,542.40 | 1,569.82 | 1,608.44 |
-| Spark (default) | 11,948.87 | 6,187.71 | 6,640.44 | 7,105.05 | 10,760.27 |
-| Spark (tuned) | 6,537.51 | 6,094.24 | 6,227.78 | 6,388.93 | 6,785.25 |
+| DeltaForge | 2,719.96 | 2,327.72 | 2,368.75 | 2,531.29 | 2,597.61 |
+| Spark (default) | 11,702.67 | 5,676.56 | 5,969.74 | 6,757.24 | 10,086.75 |
+| Spark (tuned) | 11,101.99 | 5,470.31 | 5,713.17 | 7,016.88 | 10,156.12 |
 
 ## Speedup vs DeltaForge (rows/sec ratio)
 
@@ -45,8 +45,8 @@ Values > 1.0x mean the engine wrote faster than df; values < 1.0x mean df was fa
 | engine | rows/sec ratio |
 | --- | ---: |
 | DuckDB | - |
-| Spark (default) | 0.23x |
-| Spark (tuned) | 0.25x |
+| Spark (default) | 0.40x |
+| Spark (tuned) | 0.41x |
 
 ## Schema
 
@@ -102,24 +102,35 @@ is bounded.
 
 | | |
 | --- | --- |
-| CPU | 85 (18 physical / 36 threads) |
-| Memory | ? GiB total |
-| Cgroup | ? CPUs, ? MiB |
-| Disk | ? on ? — read ? MB/s, write ? MB/s |
-| Virt | {'container_hint': False, 'hypervisor_flag': True, 'wsl2': True} |
-| Run started | 2026-05-18T16:05:11.529162+00:00 |
-| Run id | `20260518T155455Z-8ae0556ef6b8-publish-writes` |
+| CPU | Intel(R) Core(TM) i9-7980XE CPU @ 2.60GHz (12 physical cores / 24 threads) |
+| Memory | 47.0 GiB total |
+| Cgroup limit | 8 CPUs, 16 GiB memory |
+| Disk | ext4 on /dev/sde: read 133 MB/s, write 170 MB/s |
+| OS | Ubuntu 24.04.5 LTS, kernel 6.6.87.2-microsoft-standard-WSL2 |
+| Virtualization | WSL2, hypervisor |
+| Run started (UTC) | 2026-12-17T07:57:50+00:00 |
+| Run id | `20261217T075750Z-4f4def4f3974-publish-writes` |
+
+## Engine versions
+
+| engine | version |
+| --- | --- |
+| DeltaForge | DeltaForge 1.8.0, CLI: delta-forge-cli 1.8.0 |
+| Spark (default) | Spark 4.3.0 + delta-spark 4.5.0 |
+| Spark (tuned) | Spark 4.3.0 + delta-spark 4.5.0 |
 
 ## Reproducing this table
 
 ```bash
-docker compose exec bench python bench_runner.py \
-    --scale 1 --engines df,spark-default,spark-tuned \
-    --workloads synthetic_write_delta
+docker run --rm --cpus=8 --memory=16g \
+    -e DELTA_FORGE_LICENSE_KEY=<your-key> \
+    -v "$PWD/results:/results" \
+    ghcr.io/deltaforge-org/delta-forge-benchmarks:1.8.0 \
+    --scale 1 --engines df,spark-default,spark-tuned --workloads synthetic_write_delta
 ```
 
-Raw per-step records: [`20260518T155455Z-8ae0556ef6b8-publish-writes/raw/`](../results/20260518T155455Z-8ae0556ef6b8-publish-writes/raw/).
-Manifest: [`20260518T155455Z-8ae0556ef6b8-publish-writes/manifest.json`](../results/20260518T155455Z-8ae0556ef6b8-publish-writes/manifest.json).
+Raw per-step records: [`20261217T075750Z-4f4def4f3974-publish-writes/raw/`](../results/20261217T075750Z-4f4def4f3974-publish-writes/raw/).
+Manifest: [`20261217T075750Z-4f4def4f3974-publish-writes/manifest.json`](../results/20261217T075750Z-4f4def4f3974-publish-writes/manifest.json).
 
 ---
 

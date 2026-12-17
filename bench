@@ -378,7 +378,7 @@ if [ "$probe_ok" -ne 1 ]; then
     fail "A probe query did not return a result within 90s (compute did not come up, or auth failed)." \
          "Check DF_USERNAME/DF_PASSWORD in .env and the platform log: $PLATFORM_LOG"
 fi
-ok "license OK — platform is serving queries"
+ok "license OK, platform is serving queries"
 
 # ----- run the harness -------------------------------------------------------
 

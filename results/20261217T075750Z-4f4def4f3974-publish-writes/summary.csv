@@ -1,0 +1,4 @@
+workload,step_id,engine,cold_median_ms,warm_min_ms,warm_median_ms,warm_p95_ms,warm_mean_ms,warm_stddev_ms,warm_n,cold_n,failures,result_sha256
+synthetic_write_delta,write_10m_rows,df,2719.96,2327.72,2368.75,2571.08,2416.57,100.68,9,1,0,
+synthetic_write_delta,write_10m_rows,spark-default,11702.67,5676.56,5969.74,8754.95,6503.41,1383.99,9,1,0,
+synthetic_write_delta,write_10m_rows,spark-tuned,11101.99,5470.31,5713.17,8900.42,6374.00,1492.72,9,1,0,
