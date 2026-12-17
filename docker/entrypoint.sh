@@ -47,7 +47,7 @@ fi
 # host-coupling (port :3000 in use, a shared per-user catalog, the single-
 # instance desktop lock) cannot happen inside the container.
 cat > .env <<EOF
-DF_VERSION=${DF_VERSION:-1.0.6}
+DF_VERSION=${DF_VERSION:-1.8.0}
 DF_PLATFORM_BIN=${DF_PLATFORM_BIN:-/opt/deltaforge/platform/AppRun}
 DF_CLI_PATH=${DF_CLI_PATH:-/usr/local/bin/deltaforge-cli}
 DF_CONTROL_URL=http://127.0.0.1:3000

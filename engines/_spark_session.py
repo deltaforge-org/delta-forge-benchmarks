@@ -19,8 +19,9 @@ import subprocess
 import sys
 
 
-SPARK_VERSION = "4.0.0"
-DELTA_VERSION = "4.0.0"
+# Keep equal to the requirements.txt floors.
+SPARK_VERSION = "4.3.0"
+DELTA_VERSION = "4.5.0"
 
 # Stock driver heap. In local mode the driver JVM IS the executor, and it is
 # launched the first time a SparkContext is created -- BEFORE the builder's
@@ -48,7 +49,7 @@ for _import_name, _pip_pkg in _REQUIRED.items():
         )
 
 
-# Spark 4.0 requires JDK 17+. Auto-detect a usable JAVA_HOME if one is not set.
+# Spark 4 requires JDK 17+. Auto-detect a usable JAVA_HOME if one is not set.
 if not os.environ.get("JAVA_HOME"):
     _JDK_CANDIDATES = [
         os.path.expanduser("~/local/jdk"),
@@ -69,7 +70,7 @@ if not os.environ.get("JAVA_HOME"):
             os.environ["JAVA_HOME"] = _jh
         except Exception:
             print("Error: JAVA_HOME is not set and no JDK 17+ found.")
-            print("Spark 4.0 requires JDK 17+.")
+            print("Spark 4 requires JDK 17+.")
             print("Install a JDK, set JAVA_HOME, or: pip install install-jdk")
             sys.exit(1)
 

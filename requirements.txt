@@ -13,10 +13,13 @@
 #
 # (install.sh / install.ps1 do this for you.)
 
-# Engine: Spark + Delta. Kept on the 4.0 line so PyPI resolves compatible JARs.
+# Engine: Spark + Delta, on the newest pairing delta-spark declares support for:
+# delta-spark 4.5 supports pyspark 4.1.0 to 4.3.0 (its requires_dist), and
+# configure_spark_with_delta_pip fetches the matching io.delta JAR. Both need
+# Python 3.11+, as does duckdb 2.x.
 # pyspark is distributed as an sdist (no wheel, but no compile either).
-pyspark>=4.0.0,<4.1
-delta-spark>=4.0.0,<4.1
+pyspark>=4.3.0,<4.4
+delta-spark>=4.5.0,<4.6
 
 # Data: TPC-H/SSB generation + Parquet/Delta writing.
 duckdb>=1.1.3

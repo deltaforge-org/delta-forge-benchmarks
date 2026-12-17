@@ -9,18 +9,18 @@ Per-engine read paths (no engine pays a catalog-registration tax inside
 the measured query):
 
   df:
-    Each measured query carries an `OPEN DELTA TABLE '<path>' AS <name>`
-    preamble for every table the query touches, then the SELECT. The
-    df engine adapter (engines/df_engine.py) splits the multi-statement
-    script, runs the OPENs in the same session as a SHOW STATS ACTUAL
-    wrap around the final SELECT. SHOW STATS' `total_time_ms` covers
-    only the SELECT; the OPEN preamble lands in wall_ms.
+    The Delta tables are registered in the catalog ONCE per session
+    (`REGISTER DELTA TABLE <zone>.<schema>.<t> LOCATION '<t>'`, see
+    _df_catalog.py) in bench_runner's untimed catalog phase. Each
+    measured query references the tables by their qualified
+    `zone.schema.table` name (df_qualify rewrites the shared query
+    text). engines/df_engine.py wraps the SELECT in SHOW STATS ACTUAL
+    and reports its `total_time_ms`.
 
-    Why per-query OPENs and not a one-shot setup? `OPEN DELTA TABLE` is
-    session-scoped, and each CLI invocation opens a fresh session. Per-
-    query OPENs guarantee the table is visible to the planner of THIS
-    query. The cost is bounded -- OPEN is ~30 ms per table on warm
-    metadata cache -- and lives in wall_ms, not in the published timing.
+    Why a one-time REGISTER and not per-query OPENs? Each CLI
+    invocation is its own session, so a session-scoped OPEN would have
+    to be repeated before every query; REGISTER is catalog-persistent
+    and idempotent, so it runs once, like the other engines' views.
 
   DuckDB:
     INSTALL delta; LOAD delta (one-time, in setup). Then per-table
@@ -100,19 +100,6 @@ def _spark_setup() -> str:
 
 def _spark_cleanup() -> str:
     return ";\n".join(f"DROP VIEW IF EXISTS {t}" for t in _TPCH_TABLES)
-
-
-# ----- df per-query preamble ------------------------------------------------
-
-def _df_open_preamble() -> str:
-    """One `OPEN DELTA TABLE` per TPC-H table. Issuing all 8 unconditionally
-    is simpler than figuring out which the query touches, and the cost is
-    bounded -- ~30 ms per table on warm metadata cache. df_engine.py
-    treats every statement before the final SELECT as untimed preamble."""
-    return ";\n".join(
-        f"OPEN DELTA TABLE '{_DELTA_ROOT}/{t}' AS {t}"
-        for t in _TPCH_TABLES
-    )
 
 
 # ----- workload definition --------------------------------------------------

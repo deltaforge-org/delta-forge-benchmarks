@@ -20,7 +20,6 @@ import argparse
 import json
 import statistics
 from collections import defaultdict
-from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -131,6 +130,139 @@ def fmt_ms(ms: float | None) -> str:
     return f"{ms:,.2f}"
 
 
+def _pin(host: dict, key: str) -> str | None:
+    """A bench env pin echoed into the manifest by engines/host_facts.py, or
+    None when the run did not set it (host_facts writes the literal "unset")."""
+    v = (host.get("env_pins") or {}).get(key)
+    return None if v in (None, "", "unset") else str(v)
+
+
+def _fmt_cores(cores: float) -> str:
+    return f"{cores:g}"
+
+
+def render_host_section(manifest: dict, results_dir: Path) -> str:
+    """The Host table for a published page.
+
+    Reads exactly the keys engines/host_facts.py writes into manifest["host"]
+    (cpu.model_name, memory.MemTotal in kB, cgroup.cpu_quota_cores /
+    memory_max_mb, disk.mount + disk.throughput_probe, virtualization flags,
+    os.os_release, captured_at_utc). A key the probe could not read renders as
+    "not recorded" rather than a bare "?".
+    """
+    host = manifest.get("host", {})
+    cpu = host.get("cpu", {})
+    mem = host.get("memory", {})
+    cg = host.get("cgroup", {})
+    disk = host.get("disk", {})
+    mount = disk.get("mount", {})
+    probe = disk.get("throughput_probe", {})
+    virt = host.get("virtualization", {})
+    osf = host.get("os", {})
+    missing = "not recorded"
+
+    model = cpu.get("model_name") or cpu.get("vendor") or missing
+    cpu_txt = (f"{model} ({cpu.get('physical_cores', '?')} physical cores / "
+               f"{cpu.get('logical_threads', '?')} threads)")
+
+    mem_kb = mem.get("MemTotal")
+    mem_txt = f"{mem_kb / 1024 / 1024:.1f} GiB total" if mem_kb else missing
+
+    cg_cpu = (f"{_fmt_cores(cg['cpu_quota_cores'])} CPUs" if "cpu_quota_cores" in cg
+              else "CPU unlimited" if cg.get("cpu_quota") == "max" else None)
+    cg_mem = (f"{cg['memory_max_mb'] / 1024:g} GiB memory" if "memory_max_mb" in cg
+              else "memory unlimited" if cg.get("memory_max") == "max" else None)
+    cg_txt = ", ".join(x for x in (cg_cpu, cg_mem) if x) or missing
+
+    if probe.get("read_mb_s"):
+        disk_txt = (f"{mount.get('fstype', '?')} on {mount.get('device', '?')}: "
+                    f"read {probe['read_mb_s']:,.0f} MB/s, write {probe.get('write_mb_s', 0):,.0f} MB/s")
+    else:
+        disk_txt = missing
+
+    flags = []
+    if virt.get("wsl2"):
+        flags.append("WSL2")
+    if virt.get("container_hint"):
+        flags.append("container")
+    if virt.get("hypervisor_flag"):
+        flags.append("hypervisor")
+    virt_txt = ", ".join(flags) or "bare metal"
+
+    os_name = (osf.get("os_release") or {}).get("PRETTY_NAME")
+    os_txt = f"{os_name}, kernel {osf.get('kernel_release', '?')}" if os_name else missing
+
+    started = manifest.get("started_at") or host.get("captured_at_utc") or missing
+    return f"""## Host
+
+| | |
+| --- | --- |
+| CPU | {cpu_txt} |
+| Memory | {mem_txt} |
+| Cgroup limit | {cg_txt} |
+| Disk | {disk_txt} |
+| OS | {os_txt} |
+| Virtualization | {virt_txt} |
+| Run started (UTC) | {started} |
+| Run id | `{results_dir.name}` |"""
+
+
+def render_versions_section(manifest: dict) -> str:
+    """The Engine versions table, from manifest["engine_versions"] (each
+    engine's version_info()) plus the DF_VERSION pin the image sets."""
+    host = manifest.get("host", {})
+    ev = manifest.get("engine_versions") or {}
+    python = host.get("python", {})
+    rows = []
+    for eng in ENGINE_ORDER:
+        info = ev.get(eng)
+        if info is None:
+            continue
+        if eng == "df":
+            release = _pin(host, "DF_VERSION")
+            cli = info.get("cli_version")
+            parts = [f"DeltaForge {release}" if release else None,
+                     f"CLI: {cli}" if cli and cli != "unknown" else None]
+            txt = ", ".join(p for p in parts if p) or "not recorded"
+        elif eng == "duckdb":
+            txt = f"DuckDB {info.get('duckdb_version') or python.get('duckdb') or 'not recorded'}"
+        else:
+            spark = info.get("spark_version") or python.get("pyspark")
+            delta = _pin(host, "DELTA_SPARK_VERSION") or python.get("delta-spark")
+            txt = f"Spark {spark}" if spark else "not recorded"
+            if delta:
+                txt += f" + delta-spark {delta}"
+        rows.append((ENGINE_LABEL[eng], txt))
+    return "## Engine versions\n\n" + render_table(rows, [("engine", "---"), ("version", "---")])
+
+
+def render_reproduce_section(manifest: dict, bench: str, results_dir: Path) -> str:
+    """How to rerun this exact page: the published container image, pinned to
+    the run's DeltaForge release and the run's cgroup envelope."""
+    host = manifest.get("host", {})
+    cg = host.get("cgroup", {})
+    release = _pin(host, "DF_VERSION") or "latest"
+    limits = []
+    if "cpu_quota_cores" in cg:
+        limits.append(f"--cpus={_fmt_cores(cg['cpu_quota_cores'])}")
+    if "memory_max_mb" in cg:
+        limits.append(f"--memory={cg['memory_max_mb'] / 1024:g}g")
+    engines = ",".join(e for e in ENGINE_ORDER if e in (manifest.get("engine_versions") or {}))
+    limit_line = (" ".join(limits) + " \\\n    ") if limits else ""
+    rd = results_dir.as_posix()
+    return f"""## Reproducing this table
+
+```bash
+docker run --rm {limit_line}-e DELTA_FORGE_LICENSE_KEY=<your-key> \\
+    -v "$PWD/results:/results" \\
+    ghcr.io/deltaforge-org/delta-forge-benchmarks:{release} \\
+    --scale {manifest.get("scale", 1)} --engines {engines} --workloads {bench}
+```
+
+Raw per-step records: [`{results_dir.name}/raw/`](../{rd}/raw/).
+Manifest: [`{results_dir.name}/manifest.json`](../{rd}/manifest.json)."""
+
+
 def render_bench_md(bench: str, results_dir: Path, manifest: dict) -> str:
     """Produce the per-bench publish markdown."""
     title, subtitle = BENCH_TITLES[bench]
@@ -196,15 +328,9 @@ def render_bench_md(bench: str, results_dir: Path, manifest: dict) -> str:
             s["first_error"] or "no failures",
         ))
 
-    host = manifest.get("host", {})
-    cpu = host.get("cpu", {})
-    mem = host.get("memory", {})
-    disk = host.get("disk", {})
-    when = manifest.get("started_at") or datetime.now(timezone.utc).isoformat()
-
     neighbour_name, neighbour_file = BENCH_NEIGHBOURS[bench]
 
-    md = f"""# {title} — DeltaForge benchmark
+    md = f"""# {title}: DeltaForge benchmark
 
 {subtitle}.
 
@@ -228,33 +354,11 @@ in untimed setup, attach cost excluded for every engine).
 
 {render_table(sp_rows, sp_cols)}
 
-## Host
+{render_host_section(manifest, results_dir)}
 
-| | |
-| --- | --- |
-| CPU | {cpu.get("model", "?")} ({cpu.get("physical_cores", "?")} physical / {cpu.get("logical_threads", "?")} threads) |
-| Memory | {mem.get("total_gib", "?")} GiB total |
-| Cgroup | {host.get("cgroup", {}).get("cpu_cores", "?")} CPUs, {host.get("cgroup", {}).get("memory_mib", "?")} MiB |
-| Disk | {disk.get("filesystem", "?")} on {disk.get("backing_device", "?")} — read {disk.get("read_mb_per_sec", "?")} MB/s, write {disk.get("write_mb_per_sec", "?")} MB/s |
-| Virt | {host.get("virtualization", "?")} |
-| Run started | {when} |
-| Run id | `{results_dir.name}` |
+{render_versions_section(manifest)}
 
-## Engine versions
-
-{render_table([(ENGINE_LABEL[e], manifest.get("engine_versions", {}).get(e, {}).get("version", "?")) for e in ENGINE_ORDER if e in (manifest.get("engine_versions") or {})], [("engine", "---"), ("version", "---")])}
-
-## Reproducing this table
-
-```bash
-docker compose exec bench python data_gen/generate_{bench.replace("_read_delta", "")}_delta.py --scale 1
-docker compose exec bench python bench_runner.py \\
-    --scale 1 --engines df,duckdb,spark-default,spark-tuned \\
-    --workloads {bench}
-```
-
-Raw per-step records: [`{results_dir.name}/raw/`](../{results_dir}/raw/).
-Manifest: [`{results_dir.name}/manifest.json`](../{results_dir}/manifest.json).
+{render_reproduce_section(manifest, bench, results_dir)}
 
 ---
 
@@ -367,14 +471,9 @@ def render_write_md(bench: str, results_dir: Path, manifest: dict) -> str:
         ratio = s["rows_per_sec"] / df_stats["rows_per_sec"]
         speed_rows.append((ENGINE_LABEL[eng], f"{ratio:.2f}x"))
 
-    host = manifest.get("host", {})
-    cpu = host.get("cpu", {})
-    mem = host.get("memory", {})
-    disk = host.get("disk", {})
-    when = manifest.get("started_at") or datetime.now(timezone.utc).isoformat()
     neighbour_name, neighbour_file = BENCH_NEIGHBOURS[bench]
 
-    md = f"""# {title} — DeltaForge benchmark
+    md = f"""# {title}: DeltaForge benchmark
 
 {subtitle}. **{n_rows:,} rows written by each engine into its own plain
 Delta directory from a deterministic synthetic source** (`generate_series`
@@ -461,28 +560,11 @@ script (drop + create) covers the same semantic. Drop overhead on df
 is ~100-200 ms versus several seconds of CTAS, so the wall_ms penalty
 is bounded.
 
-## Host
+{render_host_section(manifest, results_dir)}
 
-| | |
-| --- | --- |
-| CPU | {cpu.get("model", "?")} ({cpu.get("physical_cores", "?")} physical / {cpu.get("logical_threads", "?")} threads) |
-| Memory | {mem.get("total_gib", "?")} GiB total |
-| Cgroup | {host.get("cgroup", {}).get("cpu_cores", "?")} CPUs, {host.get("cgroup", {}).get("memory_mib", "?")} MiB |
-| Disk | {disk.get("filesystem", "?")} on {disk.get("backing_device", "?")} — read {disk.get("read_mb_per_sec", "?")} MB/s, write {disk.get("write_mb_per_sec", "?")} MB/s |
-| Virt | {host.get("virtualization", "?")} |
-| Run started | {when} |
-| Run id | `{results_dir.name}` |
+{render_versions_section(manifest)}
 
-## Reproducing this table
-
-```bash
-docker compose exec bench python bench_runner.py \\
-    --scale 1 --engines df,spark-default,spark-tuned \\
-    --workloads synthetic_write_delta
-```
-
-Raw per-step records: [`{results_dir.name}/raw/`](../{results_dir}/raw/).
-Manifest: [`{results_dir.name}/manifest.json`](../{results_dir}/manifest.json).
+{render_reproduce_section(manifest, bench, results_dir)}
 
 ---
 

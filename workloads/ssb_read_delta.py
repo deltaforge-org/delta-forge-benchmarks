@@ -9,11 +9,12 @@ Fixture (one-time, outside the bench):
     Output: /workspace/data/ssb_sf{scale}_delta/<table>/. Plain Delta
     protocol so DuckDB's read-only delta extension can read them.
 
-Per-engine read paths (same shape as tpch_read_delta.py): df uses an
-OPEN DELTA TABLE preamble per query; DuckDB and Spark register views
-in untimed setup. SHOW STATS ACTUAL wraps the final SELECT only on df,
-so the published number is plan + compile + execute + drain for the
-SELECT alone, with the OPEN attach excluded.
+Per-engine read paths (same shape as tpch_read_delta.py): df registers
+the Delta tables in its catalog once per session (REGISTER DELTA TABLE,
+untimed) and each query references them by qualified name; DuckDB and
+Spark register views in untimed setup. SHOW STATS ACTUAL wraps the
+SELECT on df, so the published number is plan + compile + execute +
+drain for the SELECT alone.
 """
 from __future__ import annotations
 
@@ -64,13 +65,6 @@ def _spark_setup() -> str:
 
 def _spark_cleanup() -> str:
     return ";\n".join(f"DROP VIEW IF EXISTS {t}" for t in _SSB_TABLES)
-
-
-def _df_open_preamble() -> str:
-    return ";\n".join(
-        f"OPEN DELTA TABLE '{_DELTA_ROOT}/{t}' AS {t}"
-        for t in _SSB_TABLES
-    )
 
 
 def _catalog_setup_steps() -> list[WorkloadStep]:

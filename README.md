@@ -105,8 +105,9 @@ that the answers are identical, not just that the timings differ.
 
 A free license key takes a minute at
 [console.deltaforge.org](https://console.deltaforge.org); results land in
-`./results`. To reuse one device activation across runs, mount a volume at
-`/root/.deltaforge`. The CPU-vs-GPU graph workload additionally needs
+`./results`. To reuse one device activation across runs, mount a named volume at
+`/home/bench/.deltaforge` (for example `-v dfbench-activation:/home/bench/.deltaforge`).
+The CPU-vs-GPU graph workload additionally needs
 `--gpus all` plus the NVIDIA Container Toolkit on the host.
 
 ### Run natively (install script)
@@ -205,7 +206,7 @@ and a key that the engine rejects (expired, wrong, or out of daily compute) stop
 the run early with a one-line message rather than failing query by query.
 
 **You need** a 64-bit Linux (x64), macOS (Apple Silicon or Intel), or Windows
-(x64) PC, Python 3.9+, and an internet connection for the one-time download.
+(x64) PC, Python 3.11+, and an internet connection for the one-time download.
 Bigger scales need more disk and RAM (SF=1 ≈ 1 GB). Full details:
 [docs/setup.md](docs/setup.md).
 

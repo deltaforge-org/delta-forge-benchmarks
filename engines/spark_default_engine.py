@@ -1,9 +1,10 @@
 """Spark with stock-OSS defaults.
 
 The config below mirrors `delta-forge/delta-forge-demos/verify_lib/spark_session.py`
-verbatim: `local[*]`, 4 GB driver, no AQE override, default shuffle
-partitions. This is what a user gets from `pip install pyspark==4.0.0
-delta-spark==4.0.0` with no further tuning. Publishing this baseline alongside
+verbatim apart from the heap: `local[*]`, a 12 GB driver (the stock size
+OOMs on JOB; see _spark_session.STOCK_DRIVER_MEMORY), no AQE override, default shuffle
+partitions. This is what a user gets from `pip install pyspark==4.3.0
+delta-spark==4.5.0` with no further tuning. Publishing this baseline alongside
 the tuned baseline is the only defensible answer to the "you misconfigured
 Spark" critique.
 

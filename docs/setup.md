@@ -23,7 +23,7 @@ irm https://deltaforge.org/bench/install.ps1 | iex
 ```
 
 It performs a full preflight first and stops with a clear, actionable message if
-anything is missing: unsupported OS/arch, missing Python (3.9+ required), no
+anything is missing: unsupported OS/arch, missing Python (3.11+ required), no
 network to github.com, too little disk or RAM, or a control-plane port already in
 use. Then it:
 
@@ -109,7 +109,7 @@ You can change the license any time by editing `DELTA_FORGE_LICENSE_KEY` in
 The installer needs only these on the host; it checks for each and tells you how
 to install anything missing:
 
-- `python3` (3.9 or newer) and `pip`/`venv`
+- `python3` (3.11 or newer) and `pip`/`venv`
 - `curl` and `tar`
 - `git` (only when you pipe the script in and it has to clone the harness)
 - On a **headless Linux** host: `xvfb` (so the desktop platform can run without a

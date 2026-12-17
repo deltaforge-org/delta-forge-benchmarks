@@ -33,6 +33,7 @@ The output dict has a stable schema; bumping it requires bumping
 from __future__ import annotations
 
 import datetime as dt
+import importlib.metadata
 import os
 import platform
 import re
@@ -502,12 +503,14 @@ def python_pkg_facts() -> dict:
         "python_version": platform.python_version(),
         "python_executable": sys.executable,
     }
-    for pkg in ("pyspark", "delta", "duckdb", "deltalake", "psutil", "pandas",
-                "matplotlib", "plotly"):
+    # Versions come from the installed distributions' metadata, keyed by
+    # distribution name. An import-time `__version__` is not reliable here:
+    # delta-spark's `delta` package defines none, so it used to read "unknown".
+    for dist in ("pyspark", "delta-spark", "duckdb", "deltalake", "psutil",
+                 "pandas", "matplotlib", "plotly"):
         try:
-            mod = __import__(pkg)
-            out[pkg] = getattr(mod, "__version__", "unknown")
-        except ImportError:
+            out[dist] = importlib.metadata.version(dist)
+        except importlib.metadata.PackageNotFoundError:
             pass
     return out
 

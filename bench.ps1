@@ -118,6 +118,17 @@ $env:DELTA_FORGE_HEADLESS = '1'
 # co-located, so the server spawns + auto-approves one; without this every query
 # would 503 (control plane with no compute).
 if (-not $env:DELTA_FORGE_COMPUTE_AUTOSPAWN) { $env:DELTA_FORGE_COMPUTE_AUTOSPAWN = '1' }
+# Autospawn only turns on the local applier; HOW MANY workers it keeps comes from
+# the target the control plane's fleet planner publishes, and the planner publishes
+# one only when scaling is on the platform backend. The desktop GUI seeds that in
+# its window setup, but headless mode (DELTA_FORGE_HEADLESS) starts the server
+# before that code runs, so without these the planner publishes no target and the
+# applier keeps zero workers (every query 503s "no compute nodes are currently
+# healthy"). Min = max = 1: the benchmark measures exactly one co-located compute
+# node, so demand-driven scale-up must not add a second one mid-run.
+if (-not $env:DELTA_FORGE_SCALING_BACKEND) { $env:DELTA_FORGE_SCALING_BACKEND = 'platform' }
+if (-not $env:DELTA_FORGE_SCALING_MIN_NODES) { $env:DELTA_FORGE_SCALING_MIN_NODES = '1' }
+if (-not $env:DELTA_FORGE_SCALING_MAX_NODES) { $env:DELTA_FORGE_SCALING_MAX_NODES = '1' }
 # Auto-activate this device on first boot so the benchmark runs on a machine
 # that has never opened the DeltaForge GUI. Device-bound + idempotent: it takes
 # the machine's ONE shared activation slot, or reuses an existing activation

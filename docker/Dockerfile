@@ -1,10 +1,11 @@
 # Prebuilt DeltaForge benchmark image.
 #
 # Bakes in the OFFICIAL SIGNED Linux release (the `deltaforge` desktop platform
-# AppImage + the `deltaforge-cli`) plus the Python harness, and runs the whole
-# benchmark fully HEADLESS and HERMETIC. Nothing is built from source: the
-# platform binaries are downloaded from the signed release at image-build time
-# and SHA256-verified against the release SHA256SUMS.
+# AppImage, the `deltaforge-cli`, and the `deltaforge-compute` node from its own
+# release repo) plus the Python harness, and runs the whole benchmark fully
+# HEADLESS and HERMETIC. Nothing is built from source: every binary is downloaded
+# from its signed release at image-build time and SHA256-verified against that
+# release's checksum manifest.
 #
 # Why a container: the desktop platform is single-instance-per-user with a fixed
 # per-user catalog, so running it natively on a host that already runs DeltaForge
@@ -12,20 +13,24 @@
 # own filesystem, ports, and catalog, so none of that host coupling exists.
 #
 # Build:
-#   docker build -f docker/Dockerfile --build-arg DF_VERSION=1.0.6 -t deltaforge-benchmark .
+#   docker build -f docker/Dockerfile --build-arg DF_VERSION=1.8.0 -t deltaforge-benchmark .
 # Run (license is supplied at runtime, never baked in):
 #   docker run --rm -e DELTA_FORGE_LICENSE_KEY=<key> -v "$PWD/results:/results" deltaforge-benchmark
 #   docker run --rm -e DELTA_FORGE_LICENSE_KEY=<key> -v "$PWD/results:/results" deltaforge-benchmark --scale 10 --engines df,duckdb
 
 FROM ubuntu:24.04
 
-ARG DF_VERSION=1.0.6
+ARG DF_VERSION=1.8.0
 ARG DF_REPO=deltaforge-org/delta-forge
-# CPU tier for the baked platform AppImage. `v3` (default) bakes the AVX2/BMI2
-# build when the release ships one, else falls back to generic. The v3 build's
-# embedded compute is the faster engine but requires a Haswell+ (AVX2) host at
-# RUN time; the entrypoint guards against a non-AVX2 host so it fails clearly
-# instead of SIGILL. Pass --build-arg DF_CPU_TIER=generic for the portable build.
+# The compute node ships from its own release repo, version-locked to the
+# platform. The platform no longer runs queries in-process: it spawns this node.
+ARG DF_COMPUTE_REPO=deltaforge-org/delta-forge-compute
+# CPU tier for the baked binaries. `v3` (default) bakes the AVX2/BMI2 build of
+# each binary whose release ships one, else falls back to generic. The compute
+# node executes every query, so its tier is the one that decides engine speed.
+# A v3 build requires a Haswell+ (AVX2) host at RUN time; the entrypoint guards
+# against a non-AVX2 host so it fails clearly instead of SIGILL. Pass
+# --build-arg DF_CPU_TIER=generic for the portable build.
 ARG DF_CPU_TIER=v3
 ENV DEBIAN_FRONTEND=noninteractive
 ENV DF_VERSION=${DF_VERSION}
@@ -68,10 +73,55 @@ RUN set -eu; \
     chmod +x "$app"; \
     "./$app" --appimage-extract >/dev/null; \
     mv squashfs-root platform; \
-    printf '%s\n' "$tier" > /opt/deltaforge/CPU_TIER; \
+    printf '%s\n' "$tier" > /opt/deltaforge/PLATFORM_TIER; \
     mkdir -p cli-extract && tar -xzf "$cli" -C cli-extract; \
     ln -s "$(find /opt/deltaforge/cli-extract -type f -name 'deltaforge-cli' | head -1)" /usr/local/bin/deltaforge-cli; \
     rm -f "$app" "$cli" SHA256SUMS
+
+# Download + SHA256-verify the SIGNED compute node. Without a baked node the
+# platform would download the generic build into its cache on every fresh
+# container, inside the benchmark's readiness window, and would never pick the
+# v3 build. COMPUTE_BINARY_PATH (below) makes the platform spawn this exact file.
+RUN set -eu; \
+    base="https://github.com/${DF_COMPUTE_REPO}/releases/download/v${DF_VERSION}"; \
+    curl -fsSL -o SHA256SUMS-compute "$base/SHA256SUMS-compute"; \
+    pkg="deltaforge-compute-${DF_VERSION}-linux-x64.tar.gz"; tier="generic"; \
+    v3="deltaforge-compute-${DF_VERSION}-linux-x64-v3.tar.gz"; \
+    if [ "${DF_CPU_TIER:-v3}" = "v3" ] && grep -qE "[ *]${v3}\$" SHA256SUMS-compute; then \
+        pkg="$v3"; tier="v3"; \
+    fi; \
+    echo "compute tier: ${tier} (${pkg})"; \
+    curl -fsSL -o "$pkg" "$base/$pkg"; \
+    sha256sum --ignore-missing -c SHA256SUMS-compute; \
+    mkdir -p compute && tar -xzf "$pkg" -C compute; \
+    test -x compute/deltaforge-compute; \
+    printf '%s\n' "$tier" > /opt/deltaforge/CPU_TIER; \
+    rm -f "$pkg" SHA256SUMS-compute
+
+# Pre-install the platform's embedded PostgreSQL where it looks for it. On a
+# first boot with nothing installed, the platform resolves its pinned major
+# through the GitHub releases API of theseus-rs/postgresql-binaries, unsigned-in;
+# every fresh container boots for the first time, so a few runs in a row exhaust
+# GitHub's anonymous API limit (60 requests/hour per IP) and the platform exits
+# with "403 Forbidden" before the engine starts. postgresql_embedded's setup()
+# uses an install-dir folder whose version matches the pinned major without
+# calling the API, so baking that folder here removes the runtime dependency.
+# PG_VERSION must share the major the platform pins (PINNED_PG_MAJOR in
+# delta-forge-bootstrap); on a mismatch the platform falls back to downloading.
+# The `bench` launcher points XDG_DATA_HOME at /workspace/.engine/xdg/data, so
+# the platform's install dir is .../data/delta-forge/pg-install.
+ARG PG_VERSION=19.0.0
+RUN set -eu; \
+    pg="postgresql-${PG_VERSION}-x86_64-unknown-linux-gnu.tar.gz"; \
+    base="https://github.com/theseus-rs/postgresql-binaries/releases/download/${PG_VERSION}"; \
+    curl -fsSL -o "$pg" "$base/$pg"; \
+    curl -fsSL -o "$pg.sha256" "$base/$pg.sha256"; \
+    sha256sum -c "$pg.sha256"; \
+    dest="/workspace/.engine/xdg/data/delta-forge/pg-install/${PG_VERSION}"; \
+    mkdir -p "$dest"; \
+    tar -xzf "$pg" -C "$dest" --strip-components=1; \
+    test -x "$dest/bin/initdb" && test -x "$dest/bin/postgres"; \
+    rm -f "$pg" "$pg.sha256"
 
 # The harness lives at /workspace: the read-workload fixtures (_fixtures.py and
 # data_gen) use /workspace-anchored paths, which is the benchmark's original
@@ -99,13 +149,19 @@ RUN mkdir -p /results
 # Give that user ownership of the writable trees (the harness writes .env,
 # .engine, logs, data under /workspace; results under /results). The extracted
 # platform under /opt/deltaforge stays root-owned but world-readable/executable.
+# ~/.deltaforge holds the device activation (instance.id + activation.token).
+# Creating it here, owned by `bench`, lets a named volume mounted there inherit
+# that ownership, so repeated runs reuse ONE device activation instead of
+# activating a new device per container.
 RUN useradd -m -u 10001 -s /bin/bash bench \
-    && chown -R bench:bench /workspace /results /opt/deltaforge \
-    && chmod -R a+rX /opt/deltaforge/platform
+    && mkdir -p /home/bench/.deltaforge \
+    && chown -R bench:bench /workspace /results /opt/deltaforge /home/bench/.deltaforge \
+    && chmod -R a+rX /opt/deltaforge/platform /opt/deltaforge/compute
 USER bench
 ENV HOME=/home/bench
 
 ENV DF_PLATFORM_BIN=/opt/deltaforge/platform/AppRun \
-    DF_CLI_PATH=/usr/local/bin/deltaforge-cli
+    DF_CLI_PATH=/usr/local/bin/deltaforge-cli \
+    COMPUTE_BINARY_PATH=/opt/deltaforge/compute/deltaforge-compute
 
 ENTRYPOINT ["/workspace/docker/entrypoint.sh"]

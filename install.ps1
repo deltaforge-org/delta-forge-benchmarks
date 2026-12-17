@@ -110,12 +110,12 @@ $Plat = 'windows-x64'
 Step "Checking required tools"
 if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
     Fail "Python was not found on PATH." `
-         @("Install Python 3.9+ from https://www.python.org/downloads/ (tick 'Add python.exe to PATH'),",
+         @("Install Python 3.11+ from https://www.python.org/downloads/ (tick 'Add python.exe to PATH'),",
            "or:  winget install Python.Python.3.12")
 }
 $pyv = (python -c "import sys;print('%d.%d'%sys.version_info[:2])") 2>$null
-$pyOk = (python -c "import sys;print(1 if sys.version_info[:2]>=(3,9) else 0)") 2>$null
-if ($pyOk -ne '1') { Fail "Python 3.9 or newer is required (found $pyv)." @("Update Python from https://www.python.org/downloads/") }
+$pyOk = (python -c "import sys;print(1 if sys.version_info[:2]>=(3,11) else 0)") 2>$null
+if ($pyOk -ne '1') { Fail "Python 3.11 or newer is required (found $pyv)." @("Update Python from https://www.python.org/downloads/") }
 Ok "python $pyv"
 
 # ---------------------------------------------------------------------------
@@ -271,7 +271,7 @@ Info "installing core engine dependencies (this can take a minute)"
 & $VenvPy -m pip install --quiet --prefer-binary -r (Join-Path $BenchHome 'requirements.txt')
 if ($LASTEXITCODE -ne 0) {
     Fail "Core Python dependency install failed." @("Inspect:  $VenvPy -m pip install --prefer-binary -r requirements.txt",
-        "If a package has no wheel for Python $pyv, try a Python in the 3.9-3.13 range.")
+        "If a package has no wheel for Python $pyv, try a Python in the 3.11-3.13 range.")
 }
 Ok "core engine dependencies ready (DuckDB + Spark)"
 

@@ -58,7 +58,7 @@ Full tuning rationale table:
 | spark.memory.fraction                                  | 0.7               | Up from default 0.6: more for execution + storage, less for user objects. Helps shuffle-heavy plans. |
 | spark.memory.storageFraction                           | 0.3               | Down from 0.5: analytics queries are execution-heavy (joins/aggs), not cache-heavy. |
 | spark.memory.offHeap.enabled                           | true              | Off-heap memory bypasses JVM GC pressure for shuffle buffers. |
-| spark.memory.offHeap.size                              | 4g                | Headroom over the 8g on-heap. Keeps GC pauses low under shuffle. |
+| spark.memory.offHeap.size                              | 4g                | Headroom over the 12g on-heap. Keeps GC pauses low under shuffle. |
 | spark.sql.files.maxPartitionBytes                      | 128MB             | Default. Listed for parity with the post-coalesce target. |
 | spark.sql.files.openCostInBytes                        | 4MB               | File-open cost factored into split planning. Default. |
 | spark.sql.inMemoryColumnarStorage.compressed           | true              | Default; compresses cached columnar data. |
@@ -247,7 +247,7 @@ class SparkTunedEngine(SparkDefaultEngine):
             "shuffle_partitions = max(8, min(200, ceil(input_bytes / 128MB)))"
         )
         info["tuning_profile_summary"] = (
-            "Spark 4.0 profile: AQE (coalesce+skew+rebalance+localShuffleReader+autoBroadcast 100MB); "
+            "Spark 4.x profile: AQE (coalesce+skew+rebalance+localShuffleReader+autoBroadcast 100MB); "
             "DPP+useStats; runtime bloom filter; nested schema pruning; 12g driver+executor + 4g off-heap; "
             "CBO+joinReorder+histograms; ANSI mode + doubleQuotedIdentifiers; "
             "Kryo 512m; Arrow pyspark; V2 bucketing"

@@ -14,10 +14,10 @@ Fixture (one-time, outside the bench):
     then writes plain Delta at /workspace/data/job_delta/<table>/.
 
 Per-engine read paths follow the same shape as tpch_read_delta and
-ssb_read_delta: df uses an OPEN DELTA TABLE preamble per query;
-DuckDB and Spark register views in untimed setup. SHOW STATS ACTUAL
-wraps only the final SELECT on df so the published number excludes
-the per-query attach.
+ssb_read_delta: df registers the 21 Delta tables in its catalog once
+per session (REGISTER DELTA TABLE, untimed) and each query references
+them by qualified name; DuckDB and Spark register views in untimed
+setup. SHOW STATS ACTUAL wraps the SELECT on df.
 """
 from __future__ import annotations
 
@@ -77,15 +77,6 @@ def _spark_setup() -> str:
 
 def _spark_cleanup() -> str:
     return ";\n".join(f"DROP VIEW IF EXISTS {t}" for t in _JOB_TABLES)
-
-
-def _df_open_preamble() -> str:
-    """21 OPEN DELTA TABLE statements. Cost is bounded; df_engine.py
-    treats every statement before the final SELECT as untimed preamble."""
-    return ";\n".join(
-        f"OPEN DELTA TABLE '{_DELTA_ROOT}/{t}' AS {t}"
-        for t in _JOB_TABLES
-    )
 
 
 def _catalog_setup_steps() -> list[WorkloadStep]:

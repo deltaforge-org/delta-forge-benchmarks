@@ -12,12 +12,11 @@ Per-engine read paths (no engine pays a catalog-registration tax inside
 the measured query):
 
   df:
-    Each measured query carries `OPEN DELTA TABLE '<path>' AS <name>`
-    preambles for every TPC-DS table, then the SELECT. The df engine
-    adapter (engines/df_engine.py) splits the multi-statement script,
-    runs the OPENs in the same session as a SHOW STATS ACTUAL wrap
-    around the final SELECT. SHOW STATS' `total_time_ms` covers only
-    the SELECT; the OPEN preamble lands in wall_ms.
+    The 24 Delta tables are registered in the catalog ONCE per session
+    (REGISTER DELTA TABLE, untimed, see _df_catalog.py) and each
+    measured query references them by qualified `zone.schema.table`
+    name. engines/df_engine.py wraps the SELECT in SHOW STATS ACTUAL
+    and reports its `total_time_ms`.
 
   DuckDB:
     INSTALL delta; LOAD delta (one-time, in setup). Then per-table
@@ -90,16 +89,6 @@ def _spark_setup() -> str:
 
 def _spark_cleanup() -> str:
     return ";\n".join(f"DROP VIEW IF EXISTS {t}" for t in _TPCDS_TABLES)
-
-
-def _df_open_preamble() -> str:
-    """24 OPEN DELTA TABLE statements. Cost is bounded and ~30 ms per table
-    on warm metadata cache; df_engine.py treats every statement before the
-    final SELECT as untimed preamble."""
-    return ";\n".join(
-        f"OPEN DELTA TABLE '{_DELTA_ROOT}/{t}' AS {t}"
-        for t in _TPCDS_TABLES
-    )
 
 
 def _catalog_setup_steps() -> list[WorkloadStep]:

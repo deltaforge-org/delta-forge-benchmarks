@@ -161,11 +161,11 @@ for tool in curl tar python3; do
     fi
 done
 
-# Python must be new enough for the harness + PySpark 4 (needs 3.9+).
+# Python must be new enough for the harness: PySpark 4.3 and DuckDB 2 need 3.11+.
 PYV="$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo 0.0)"
-PYV_OK="$(python3 -c 'import sys; print(1 if sys.version_info[:2] >= (3,9) else 0)' 2>/dev/null || echo 0)"
+PYV_OK="$(python3 -c 'import sys; print(1 if sys.version_info[:2] >= (3,11) else 0)' 2>/dev/null || echo 0)"
 if [ "$PYV_OK" != "1" ]; then
-    fail "Python 3.9 or newer is required (found $PYV)." \
+    fail "Python 3.11 or newer is required (found $PYV)." \
          "$(pkg_hint python3)" \
          "macOS users can also use python.org or 'brew install python@3.12'."
 fi
@@ -435,7 +435,7 @@ info "installing core engine dependencies (this can take a minute)"
 "$VENV_DIR/bin/pip" install --quiet --prefer-binary -r "$BENCH_HOME/requirements.txt" \
     || fail "Core Python dependency install failed." \
             "Inspect:  $VENV_DIR/bin/pip install --prefer-binary -r requirements.txt" \
-            "If a package has no wheel for Python $PYV, try a Python in the 3.9-3.13 range."
+            "If a package has no wheel for Python $PYV, try a Python in the 3.11-3.13 range."
 ok "core engine dependencies ready (DuckDB + Spark)"
 
 # Reporting / plotting extras are optional: nothing in the run path imports them.
